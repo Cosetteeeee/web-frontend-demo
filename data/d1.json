@@ -1,0 +1,89 @@
+{
+  "eyebrow": "KMP 字符串匹配 · 难点 1",
+  "title": "最长相等真前后缀对齐实验",
+  "subtitle": "拖动同一份字符副本，亲自构造候选对齐，找出失配后仍然可以复用的已匹配信息。",
+  "goal": "通过构造、排除和比较候选，理解最长相等真前后缀为什么能够表示可复用的匹配信息。",
+  "type_label": "构建拼装型",
+  "definition": "next[j] 表示 p[0...j-1] 的最长相等真前后缀长度；真前后缀不能覆盖整个字符串。",
+  "presets": [
+    {
+      "id": "abab",
+      "value": "ABAB",
+      "description": "交替重复：观察为什么长度 2 的 AB 可以复用。"
+    },
+    {
+      "id": "aaaa",
+      "value": "AAAA",
+      "description": "连续重复：多个候选都合法，需要主动选出最长者。"
+    },
+    {
+      "id": "abca",
+      "value": "ABCA",
+      "description": "首尾呼应：排除更长的表面重叠，只留下长度 1 的候选。"
+    }
+  ],
+  "steps": [
+    {
+      "id": "select",
+      "label": "选择候选",
+      "text": "拖动下方字符条，或使用候选长度滑块选择对齐位置。画面会实时比较当前前缀与后缀。"
+    },
+    {
+      "id": "not_proper",
+      "label": "排除非真前后缀",
+      "text": "前缀 {prefix} 与后缀 {suffix} 虽然相同，但长度 {length} 覆盖了整个字符串，因此不是真前后缀。"
+    },
+    {
+      "id": "mismatch",
+      "label": "发现字符差异",
+      "text": "前缀 {prefix} 与后缀 {suffix} 在第 {compare_index} 个字符处不同，不能记录为合法候选。"
+    },
+    {
+      "id": "valid",
+      "label": "找到合法候选",
+      "text": "前缀 {prefix} 与后缀 {suffix} 完全相等，且长度 {length} 小于原串长度，可以记录。"
+    },
+    {
+      "id": "record",
+      "label": "记录候选",
+      "text": "已记录长度 {length} 的候选 {prefix}。继续检查其他长度，再选出最长的一项。"
+    },
+    {
+      "id": "correct",
+      "label": "确认最长结果",
+      "text": "回答正确：{prefix} 是最长相等真前后缀，长度为 {answer}，因此 next[{index}] = {answer}。"
+    },
+    {
+      "id": "retry",
+      "label": "继续比较候选",
+      "text": "{prefix} 虽然合法，但还不是最长候选。继续检查其他对齐位置，或选择更长的已记录项。"
+    },
+    {
+      "id": "duplicate",
+      "label": "候选已存在",
+      "text": "长度 {length} 的候选已经在结果表中，无需重复记录。"
+    }
+  ],
+  "rules": [
+    {
+      "id": "extract",
+      "text": "取长度相同的前缀与后缀",
+      "code": "prefix, suffix = s[:L], s[n-L:]"
+    },
+    {
+      "id": "proper",
+      "text": "排除覆盖整个字符串的情况",
+      "code": "valid_proper = 0 < L < n"
+    },
+    {
+      "id": "compare",
+      "text": "逐字符比较前缀与后缀",
+      "code": "equal = prefix == suffix"
+    },
+    {
+      "id": "longest",
+      "text": "记录合法候选并选择最长者",
+      "code": "next[n] = max(recorded)"
+    }
+  ]
+}
