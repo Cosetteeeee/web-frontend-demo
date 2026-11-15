@@ -1,1 +1,4 @@
 /course-requirements/
+/node_modules/
+/dist/
+*.local

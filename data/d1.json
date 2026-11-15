@@ -1,89 +1,85 @@
 {
-  "eyebrow": "KMP 字符串匹配 · 难点 1",
-  "title": "最长相等真前后缀对齐实验",
-  "subtitle": "拖动同一份字符副本，亲自构造候选对齐，找出失配后仍然可以复用的已匹配信息。",
-  "goal": "通过构造、排除和比较候选，理解最长相等真前后缀为什么能够表示可复用的匹配信息。",
-  "type_label": "构建拼装型",
-  "definition": "next[j] 表示 p[0...j-1] 的最长相等真前后缀长度；真前后缀不能覆盖整个字符串。",
+  "title": "KMP 字符串匹配",
+  "subtitle": "失配后复用前缀与后缀重合的边界，不回扫文本，以 O(n + m) 完成匹配。",
+  "description": "修改输入，逐步查看 LPS 构造、搜索状态、代码和日志；也可以切换到故意写错的版本，观察漏配发生的原因。",
+  "defaultConfig": {
+    "text": "ABABABACA",
+    "pattern": "ABABACA",
+    "mode": "correct"
+  },
   "presets": [
     {
-      "id": "abab",
-      "value": "ABAB",
-      "description": "交替重复：观察为什么长度 2 的 AB 可以复用。"
+      "id": "repeatedPrefix",
+      "label": "重复前缀",
+      "description": "重复边界触发多次回退，而文本指针始终向前。",
+      "config": { "text": "AAAAAAAAAB", "pattern": "AAAAB", "mode": "correct" }
     },
     {
-      "id": "aaaa",
-      "value": "AAAA",
-      "description": "连续重复：多个候选都合法，需要主动选出最长者。"
+      "id": "noMatch",
+      "label": "无匹配",
+      "description": "重叠密集的搜索耗尽文本，如实返回 -1。",
+      "config": { "text": "ABABABAB", "pattern": "ABABAC", "mode": "correct" }
     },
     {
-      "id": "abca",
-      "value": "ABCA",
-      "description": "首尾呼应：排除更长的表面重叠，只留下长度 1 的候选。"
+      "id": "patternLonger",
+      "label": "模式串更长",
+      "description": "模式串先取得部分进展，但更短的文本先耗尽。",
+      "config": { "text": "ABA", "pattern": "ABABACA", "mode": "correct" }
     }
   ],
-  "steps": [
-    {
-      "id": "select",
-      "label": "选择候选",
-      "text": "拖动下方字符条，或使用候选长度滑块选择对齐位置。画面会实时比较当前前缀与后缀。"
-    },
-    {
-      "id": "not_proper",
-      "label": "排除非真前后缀",
-      "text": "前缀 {prefix} 与后缀 {suffix} 虽然相同，但长度 {length} 覆盖了整个字符串，因此不是真前后缀。"
-    },
-    {
-      "id": "mismatch",
-      "label": "发现字符差异",
-      "text": "前缀 {prefix} 与后缀 {suffix} 在第 {compare_index} 个字符处不同，不能记录为合法候选。"
-    },
-    {
-      "id": "valid",
-      "label": "找到合法候选",
-      "text": "前缀 {prefix} 与后缀 {suffix} 完全相等，且长度 {length} 小于原串长度，可以记录。"
-    },
-    {
-      "id": "record",
-      "label": "记录候选",
-      "text": "已记录长度 {length} 的候选 {prefix}。继续检查其他长度，再选出最长的一项。"
-    },
-    {
-      "id": "correct",
-      "label": "确认最长结果",
-      "text": "回答正确：{prefix} 是最长相等真前后缀，长度为 {answer}，因此 next[{index}] = {answer}。"
-    },
-    {
-      "id": "retry",
-      "label": "继续比较候选",
-      "text": "{prefix} 虽然合法，但还不是最长候选。继续检查其他对齐位置，或选择更长的已记录项。"
-    },
-    {
-      "id": "duplicate",
-      "label": "候选已存在",
-      "text": "长度 {length} 的候选已经在结果表中，无需重复记录。"
-    }
+  "navigation": [
+    { "label": "数据结构", "items": ["动态数组", "栈", "单调栈", "队列", "链表"] },
+    { "label": "排序算法", "items": ["冒泡排序", "选择排序", "插入排序", "归并排序", "快速排序"] },
+    { "label": "搜索算法", "items": ["线性查找", "二分查找", "双指针", "滑动窗口", "前缀和"] },
+    { "label": "字符串算法", "items": ["KMP 字符串匹配", "Rabin-Karp", "后缀数组"] },
+    { "label": "回溯", "items": ["N 皇后", "全排列", "数独求解器"] },
+    { "label": "动态规划", "items": ["斐波那契与记忆化", "找零钱", "最长公共子序列", "编辑距离"] }
   ],
-  "rules": [
+  "explanation": [
     {
-      "id": "extract",
-      "text": "取长度相同的前缀与后缀",
-      "code": "prefix, suffix = s[:L], s[n-L:]"
+      "title": "为什么需要 KMP",
+      "paragraphs": [
+        "朴素匹配在失配后可能同时回退文本与模式串指针。KMP 先分析模式串自身的重复结构，失配时保留已知相等的前缀，因此文本指针 i 始终不会倒退。",
+        "预处理模式串需要 O(m)，搜索需要 O(n)，总体时间复杂度为 O(n + m)，辅助空间为 O(m)。"
+      ]
     },
     {
-      "id": "proper",
-      "text": "排除覆盖整个字符串的情况",
-      "code": "valid_proper = 0 < L < n"
+      "title": "LPS：最长相等真前后缀",
+      "paragraphs": [
+        "LPS 是 longest proper prefix which is also a suffix 的缩写。真前缀不能覆盖整个字符串。例如 ABABA 的最长相等真前后缀是 ABA，所以对应长度为 3。",
+        "LPS 值表示失配后仍能保留的匹配长度，不是模式串应该移动的格数。若 j 从 5 回退到 3，则保留 3 个字符，模式条带移动 5 - 3 = 2 格。"
+      ],
+      "code": "pattern = A B A B A C A\nlps     = 0 0 1 2 3 0 1"
     },
     {
-      "id": "compare",
-      "text": "逐字符比较前缀与后缀",
-      "code": "equal = prefix == suffix"
+      "title": "构造 LPS 表",
+      "paragraphs": [
+        "k 是当前要写入的位置，len 是正在尝试的边界长度。字符相等时扩展边界并写入 lps[k]；失配且 len > 0 时，令 len = lps[len - 1]，保持 k 不变后重试。",
+        "同一个字符可能经历多次边界回退。由于 len 的总下降量不会超过此前的增长量，整个建表过程仍然是线性的。"
+      ]
     },
     {
-      "id": "longest",
-      "text": "记录合法候选并选择最长者",
-      "code": "next[n] = max(recorded)"
+      "title": "搜索时如何使用边界",
+      "paragraphs": [
+        "字符相等时，i 与 j 同时前进。失配且 j > 0 时，令 j = lps[j - 1]，保持 i 不动；失配且 j = 0 时，只前进 i。",
+        "文本指针不倒退不等于每个文本字符只比较一次。同一个文本字符可能先后与多个模式位置比较，但总比较次数仍受线性界限约束。"
+      ]
+    },
+    {
+      "title": "错误变体：回退后又前进 i",
+      "paragraphs": [
+        "advance i (bug) 在 j = lps[j - 1] 后额外执行 i += 1。这样跳过了本应重新比较的文本字符，可能直接漏掉真实匹配。",
+        "默认文本 ABABABACA 与模式 ABABACA 的真实匹配起点是 2。错误实现跳过了索引 5 的重试，最终返回 -1。"
+      ]
+    },
+    {
+      "title": "边界情况",
+      "bullets": [
+        "空文本与非空模式：构造 LPS 后进入搜索，最终返回 -1。",
+        "单字符模式：LPS 为 [0]，搜索等价于查找该字符。",
+        "重复字符模式 AAAA：LPS 为 [0, 1, 2, 3]，可能连续回退。",
+        "本演示拒绝空模式串，因为不同语言与库对空模式返回值的约定并不一致。"
+      ]
     }
   ]
 }
