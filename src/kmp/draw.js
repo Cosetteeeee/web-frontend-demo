@@ -44,7 +44,7 @@ const L = {
   footerY: 934,
 };
 
-const SEED = { card: 101, cell: 211, badge: 307, table: 401, ring: 503, arc: 601 };
+const SEED = { card: 101, badge: 307 };
 
 /* ------------------------------------------------------------------ *
  * Small numeric helpers
@@ -52,6 +52,20 @@ const SEED = { card: 101, cell: 211, badge: 307, table: 401, ring: 503, arc: 601
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (t) => {
+  const clamped = clamp01(t);
+  return clamped * clamped * (3 - 2 * clamped);
+};
+
+function mixColor(from, to, amount) {
+  const t = clamp01(amount);
+  if (t === 0) return from;
+  if (t === 1) return to;
+  const a = Number.parseInt(from.slice(1), 16);
+  const b = Number.parseInt(to.slice(1), 16);
+  const channel = (shift) => Math.round(lerp((a >> shift) & 255, (b >> shift) & 255, t));
+  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
+}
 
 function numOr(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -68,6 +82,14 @@ function lerpOr(a, b, t) {
 function fmtIdx(value) {
   const v = numOr(value);
   return v === null ? '?' : String(Math.round(v));
+}
+
+function pointerLabel(name, from, to) {
+  const start = numOr(from);
+  const end = numOr(to);
+  if (end === null) return `${name} ?`;
+  if (start === null || Math.round(start) === Math.round(end)) return `${name} ${Math.round(end)}`;
+  return `${name} ${Math.round(start)} → ${Math.round(end)}`;
 }
 
 function normRange(value) {
@@ -251,26 +273,14 @@ function wash(ctx, x, y, w, h, opts = {}) {
   ctx.restore();
 }
 
-function ring(ctx, x, y, w, h, color, alpha = 1, width = 4) {
-  if (alpha <= 0.004) return;
-  ctx.save();
-  ctx.globalAlpha = clamp01(alpha);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.beginPath();
-  roundRectPath(ctx, x - 3, y - 3, w + 6, h + 6, 13);
-  ctx.stroke();
-  ctx.restore();
-}
-
 function hairline(ctx, x1, y1, x2, y2, opts = {}) {
-  const { color = COLORS.line, width = 2, alpha = 1, dashed = null } = opts;
+  const { color = COLORS.line, width = 2, alpha = 1, dashed = null, cap = 'round' } = opts;
   if (alpha <= 0.004) return;
   ctx.save();
   ctx.globalAlpha = clamp01(alpha);
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
-  ctx.lineCap = 'round';
+  ctx.lineCap = cap;
   if (dashed) ctx.setLineDash(dashed);
   ctx.beginPath();
   ctx.moveTo(x1, y1);
@@ -358,13 +368,12 @@ function arcArrow(ctx, x1, y1, x2, y2, opts = {}) {
   ctx.restore();
 }
 
-function cellRect(ctx, rc, x, y, w, h, ch, opts = {}) {
+function cellRect(ctx, x, y, w, h, ch, opts = {}) {
   const {
     fill = COLORS.panel,
     stroke = COLORS.line,
     textColor = COLORS.ink,
     alpha = 1,
-    seed = SEED.cell,
     strokeWidth = 2,
     weight = 700,
     fontSize = Math.max(11, Math.min(w, h) * 0.48),
@@ -372,15 +381,13 @@ function cellRect(ctx, rc, x, y, w, h, ch, opts = {}) {
   if (alpha <= 0.004) return;
   ctx.save();
   ctx.globalAlpha = clamp01(alpha);
-  rc.rectangle(x, y, w, h, {
-    seed,
-    roughness: 0.75,
-    bowing: 0.6,
-    stroke,
-    strokeWidth,
-    fill,
-    fillStyle: 'solid',
-  });
+  ctx.beginPath();
+  roundRectPath(ctx, x, y, w, h, Math.min(18, w * 0.16, h * 0.2));
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = strokeWidth;
+  ctx.stroke();
   ctx.restore();
   text(ctx, ch, x + w / 2, y + h / 2 + 1, {
     size: fontSize,
@@ -393,8 +400,8 @@ function cellRect(ctx, rc, x, y, w, h, ch, opts = {}) {
   });
 }
 
-function cell(ctx, rc, x, y, size, ch, opts = {}) {
-  cellRect(ctx, rc, x, y, size, size, ch, opts);
+function cell(ctx, x, y, size, ch, opts = {}) {
+  cellRect(ctx, x, y, size, size, ch, opts);
 }
 
 function pointerChip(ctx, rc, cx, y, label, color, alpha, seed) {
@@ -456,7 +463,8 @@ function buildScene(timeline, frame) {
   const t = stepDuration <= 1 ? 1 : clamp01(stepFrame / (stepDuration - 1));
 
   const op = String(cur.op || '');
-  const mix = lerp(stageMixOf(prev), stageMixOf(cur), t);
+  const motion = ease(t);
+  const mix = lerp(stageMixOf(prev), stageMixOf(cur), motion);
 
   const text = String(cur.text || '');
   const pattern = String(cur.pattern || '');
@@ -464,12 +472,12 @@ function buildScene(timeline, frame) {
 
   const alignPrev = resolveAlignment(prev);
   const alignCur = resolveAlignment(cur);
-  const alignment = lerpOr(alignPrev, alignCur, t) ?? 0;
+  const alignment = lerpOr(alignPrev, alignCur, motion) ?? 0;
 
-  const i = lerpOr(prev.i, cur.i, t);
-  const j = lerpOr(prev.j, cur.j, t);
-  const k = lerpOr(prev.k, cur.k, t);
-  const len = lerpOr(prev.len, cur.len, t);
+  const i = lerpOr(prev.i, cur.i, motion);
+  const j = lerpOr(prev.j, cur.j, motion);
+  const k = lerpOr(prev.k, cur.k, motion);
+  const len = lerpOr(prev.len, cur.len, motion);
 
   const comparisons = Math.round(lerpOr(prev.comparisons, cur.comparisons, t) ?? 0);
   const fallbacks = Math.round(lerpOr(prev.fallbacks, cur.fallbacks, t) ?? 0);
@@ -495,8 +503,8 @@ function buildScene(timeline, frame) {
   const searchI = prevSearch === curSearch ? i : curSearch ? numOr(cur.i) : null;
   const searchJ = prevSearch === curSearch ? j : curSearch ? numOr(cur.j) : null;
 
-  let matchedStart = Math.round(alignment);
-  let matchedCount = Math.max(0, Math.round(numOr(searchJ) ?? 0));
+  let matchedStart = alignment;
+  let matchedCount = Math.max(0, numOr(searchJ) ?? 0);
   if (op === 'found') {
     matchedStart = Math.round(numOr(alignCur) ?? alignment);
     matchedCount = n;
@@ -508,13 +516,13 @@ function buildScene(timeline, frame) {
 
   const patMatched = Math.max(
     0,
-    Math.min(n, Math.round(lerp(numOr(len) ?? 0, numOr(searchJ) ?? 0, mix))),
+    Math.min(n, lerp(numOr(len) ?? 0, numOr(searchJ) ?? 0, mix)),
   );
 
   const ctCur = numOr(cur.comparedTextIndex);
   const cpCur = numOr(cur.comparedPatternIndex);
-  const ct = numOr(lerpOr(prev.comparedTextIndex, ctCur, t));
-  const cp = numOr(lerpOr(prev.comparedPatternIndex, cpCur, t));
+  const ct = lerpOr(prev.comparedTextIndex, ctCur, motion);
+  const cp = lerpOr(prev.comparedPatternIndex, cpCur, motion);
 
   const ringPattern = [];
   if (Array.isArray(cur.comparedPatternIndices)) {
@@ -583,6 +591,10 @@ function buildScene(timeline, frame) {
     j,
     searchI,
     searchJ,
+    searchILabel: pointerLabel('i', prevSearch ? prev.i : cur.i, cur.i),
+    searchJLabel: pointerLabel('j', prevSearch ? prev.j : cur.j, cur.j),
+    lpsKLabel: pointerLabel('k', prevSearch === curSearch ? prev.i : cur.i, cur.i),
+    lpsLenLabel: pointerLabel('len', prevSearch === curSearch ? prev.k : cur.k, cur.k),
     k,
     len,
     comparisons,
@@ -782,6 +794,15 @@ function drawStage(ctx, rc, s) {
   const textAlpha = clamp01(mix);
   const bogusClaim = s.op === 'wrongMatch' || s.op === 'missed';
   const lpsAlpha = clamp01(1 - mix * 12);
+  const failing = s.op === 'lpsZero' || s.op === 'lpsCompare' || s.op === 'searchFallback';
+  const comparisonTone =
+    s.op === 'lpsExtend' || s.op === 'searchAdvance'
+      ? COLORS.green
+      : failing || !s.compareEqual
+        ? COLORS.red
+        : COLORS.green;
+  const comparisonFill = comparisonTone === COLORS.green ? COLORS.greenSoft : COLORS.redSoft;
+  const comparisonInk = comparisonTone === COLORS.green ? COLORS.greenDeep : COLORS.red;
 
   /* ---------------- text row (search stage) ---------------- */
   if (textLen === 0 && mix > 0.02) {
@@ -799,11 +820,20 @@ function drawStage(ctx, rc, s) {
     let fill = COLORS.panel;
     let stroke = COLORS.line;
     let inkColor = COLORS.ink;
-    const inMatch = s.matchedCount > 0 && ti >= s.matchedStart && ti < s.matchedStart + s.matchedCount;
-    if (inMatch) {
-      fill = COLORS.greenSoft;
-      stroke = COLORS.green;
-      inkColor = COLORS.greenDeep;
+    const matchCoverage = clamp01(
+      Math.min(ti + 1, s.matchedStart + s.matchedCount) - Math.max(ti, s.matchedStart),
+    );
+    if (matchCoverage > 0) {
+      fill = mixColor(COLORS.panel, COLORS.greenSoft, matchCoverage);
+      stroke = mixColor(COLORS.line, COLORS.green, matchCoverage);
+      inkColor = mixColor(COLORS.ink, COLORS.greenDeep, matchCoverage);
+    }
+    const compared =
+      !s.isResult && s.compareActive && s.ctCur !== null && Math.round(s.ctCur) === ti && mix > 0.55;
+    if (compared) {
+      fill = comparisonFill;
+      stroke = comparisonTone;
+      inkColor = comparisonInk;
     }
     if (bogusClaim && s.claimedStart !== null && s.n > 0 && ti >= s.claimedStart && ti < s.claimedStart + s.n) {
       fill = COLORS.redSoft;
@@ -815,12 +845,11 @@ function drawStage(ctx, rc, s) {
       stroke = COLORS.red;
       inkColor = COLORS.red;
     }
-    cell(ctx, rc, x, textY, textCell, s.text[ti], {
+    cell(ctx, x, textY, textCell, s.text[ti], {
       fill,
       stroke,
       textColor: inkColor,
       alpha: textAlpha,
-      seed: SEED.cell + ti,
     });
     if (s.skipped !== null && Math.round(s.skipped) === ti) {
       const cx = x + textCell - 15;
@@ -842,12 +871,13 @@ function drawStage(ctx, rc, s) {
     const first = Math.max(0, Math.min(textLen - 1, s.matchedStart));
     const last = Math.max(0, Math.min(textLen - 1, s.matchedStart + s.matchedCount - 1));
     if (last >= first) {
-      const x1 = textX0 + first * textStep + (textStep - textCell) / 2 + 6;
-      const x2 = textX0 + last * textStep + (textStep + textCell) / 2 - 6;
-      hairline(ctx, x1, textY + textCell - 5, x2, textY + textCell - 5, {
+      const x1 = textX0 + first * textStep;
+      const x2 = textX0 + last * textStep + textCell;
+      hairline(ctx, x1, textY + textCell + 12, x2, textY + textCell + 12, {
         color: COLORS.green,
         width: 5,
         alpha: textAlpha,
+        cap: 'butt',
       });
     }
   }
@@ -857,24 +887,22 @@ function drawStage(ctx, rc, s) {
   const iChipY = textBottom + 8;
 
   if (!s.isResult && s.searchI !== null && mix > 0.25 && textLen > 0) {
-    const ci = Math.round(s.searchI);
-    if (ci >= 0 && ci < textLen) {
-      const cx = textX0 + ci * textStep + textCell / 2;
-      hairline(ctx, cx, textBottom, cx, iChipY, {
-        color: COLORS.blue,
-        width: 2,
+    const position = Math.max(0, Math.min(textLen - 1, s.searchI));
+    const cx = textX0 + position * textStep + textCell / 2;
+    hairline(ctx, cx, textBottom, cx, iChipY, {
+      color: COLORS.blue,
+      width: 2,
+      alpha: textAlpha,
+    });
+    pointerChip(ctx, rc, cx, iChipY, s.searchILabel, COLORS.blue, textAlpha, SEED.badge + 11);
+    if (s.op === 'searchFallback') {
+      text(ctx, 'i 不动', cx - 34, iChipY + 20, {
+        size: 17,
+        weight: 700,
+        color: COLORS.green,
+        align: 'right',
         alpha: textAlpha,
       });
-      pointerChip(ctx, rc, cx, iChipY, `i ${ci}`, COLORS.blue, textAlpha, SEED.badge + 11);
-      if (s.op === 'searchFallback') {
-        text(ctx, 'i 不动', cx - 34, iChipY + 20, {
-          size: 17,
-          weight: 700,
-          color: COLORS.green,
-          align: 'right',
-          alpha: textAlpha,
-        });
-      }
     }
   }
 
@@ -942,10 +970,10 @@ function drawStage(ctx, rc, s) {
   const compareAlpha =
     textAlpha * (s.compareActive ? Math.min(1, 0.45 + 0.55 * s.t) : clamp01(1 - s.t * 2.2));
   if (!s.isResult && s.ct !== null && s.cp !== null && mix > 0.2 && compareAlpha > 0.02) {
-    const tCol = Math.round(s.ct);
-    const pCol = Math.round(s.cp);
-    const tx = textX0 + tCol * textStep + textCell / 2;
-    const px = patX + pCol * patStep + patCell / 2;
+    const textPosition = Math.max(0, Math.min(textLen - 1, s.ct));
+    const patternPosition = Math.max(0, Math.min(n - 1, s.cp));
+    const tx = textX0 + textPosition * textStep + textCell / 2;
+    const px = patX + patternPosition * patStep + patCell / 2;
     const yTop = textBottom;
     const yBottom = patY;
     if (yBottom > yTop + 8) {
@@ -999,16 +1027,17 @@ function drawStage(ctx, rc, s) {
   /* ---------------- retain bracket ---------------- */
   if (s.retained !== null && Math.round(s.retained) > 0 && mix > 0.3 && !s.isResult) {
     const count = Math.round(s.retained);
-    const start = Math.max(0, Math.round(s.alignment));
+    const start = Math.max(0, s.alignment);
     if (start + count <= textLen && textLen > 0) {
-      const x1 = textX0 + start * textStep + (textStep - textCell) / 2;
-      const x2 = textX0 + (start + count - 1) * textStep + (textStep + textCell) / 2;
+      const x1 = textX0 + start * textStep;
+      const x2 = textX0 + (start + count - 1) * textStep + textCell;
       const y = patY - 14;
       bracket(ctx, x1, x2, y, { color: COLORS.amber, tick: 8, dir: -1, width: 2.6, alpha: textAlpha });
-      text(ctx, `复用 ${count} 个字符`, x1, y - 12, {
+      text(ctx, `复用 ${count} 个字符`, (x1 + x2) / 2, y - 12, {
         size: 17,
         weight: 700,
         color: COLORS.amber,
+        align: 'center',
         alpha: textAlpha,
       });
     }
@@ -1020,16 +1049,21 @@ function drawStage(ctx, rc, s) {
     let fill = COLORS.panel;
     let stroke = COLORS.line;
     let inkColor = COLORS.ink;
-    if (pi < s.patMatched) {
-      fill = COLORS.greenSoft;
-      stroke = COLORS.green;
-      inkColor = COLORS.greenDeep;
+    const matchCoverage = clamp01(s.patMatched - pi);
+    if (matchCoverage > 0) {
+      fill = mixColor(COLORS.panel, COLORS.greenSoft, matchCoverage);
+      stroke = mixColor(COLORS.line, COLORS.green, matchCoverage);
+      inkColor = mixColor(COLORS.ink, COLORS.greenDeep, matchCoverage);
     }
-    cell(ctx, rc, x, patY, patCell, s.pattern[pi], {
+    if (s.ringPattern.includes(pi)) {
+      fill = comparisonFill;
+      stroke = comparisonTone;
+      inkColor = comparisonInk;
+    }
+    cell(ctx, x, patY, patCell, s.pattern[pi], {
       fill,
       stroke,
       textColor: inkColor,
-      seed: SEED.cell + 60 + pi,
     });
   }
 
@@ -1042,60 +1076,38 @@ function drawStage(ctx, rc, s) {
     });
   }
 
-  /* ---------------- comparison rings on pattern ---------------- */
-  const ringAlpha = s.op === 'lpsCompare' || s.op === 'searchCompare' ? 0.55 + 0.45 * s.t : 1;
-  const failing = s.op === 'lpsZero' || s.op === 'lpsCompare' || s.op === 'searchFallback';
-  const ringTone =
-    s.op === 'lpsExtend' || s.op === 'searchAdvance'
-      ? COLORS.green
-      : failing || !s.compareEqual
-        ? COLORS.red
-        : COLORS.green;
-  for (const pi of s.ringPattern) {
-    if (pi < 0 || pi >= n) continue;
-    ring(ctx, patX + pi * patStep, patY, patCell, patCell, ringTone, ringAlpha, 4);
-  }
-  if (!s.isResult && s.ct !== null && s.compareActive && mix > 0.55 && textLen > 0) {
-    const tCol = Math.round(s.ct);
-    if (tCol >= 0 && tCol < textLen) {
-      ring(ctx, textX0 + tCol * textStep, textY, textCell, textCell, ringTone, ringAlpha, 4);
-    }
-  }
-
   /* ---------------- i/j/k pointers ---------------- */
   const jChipY = patBottom + 10;
   const searchActive = mix > 0.5;
   if (searchActive && !s.isResult) {
     if (s.searchJ !== null && n > 0) {
-      const cj = Math.max(0, Math.min(n - 1, Math.round(s.searchJ)));
-      const cx = patX + cj * patStep + patCell / 2;
+      const position = Math.max(0, Math.min(n - 1, s.searchJ));
+      const cx = patX + position * patStep + patCell / 2;
       hairline(ctx, cx, patBottom, cx, jChipY, { color: COLORS.blue, width: 2 });
-      const shifted = s.op === 'searchFallback' && numOr(s.retained) !== null;
-      const label = shifted ? `j ${cj} ← 回退` : `j ${cj}`;
-      pointerChip(ctx, rc, cx, jChipY, label, COLORS.blue, 1, SEED.badge + 12);
+      pointerChip(ctx, rc, cx, jChipY, s.searchJLabel, COLORS.blue, 1, SEED.badge + 12);
     }
   } else if (s.i !== null && n > 0 && lpsAlpha > 0.02) {
-    const ci = Math.max(0, Math.min(n - 1, Math.round(s.i)));
-    const cx = patX + ci * patStep + patCell / 2;
+    const position = Math.max(0, Math.min(n - 1, s.i));
+    const cx = patX + position * patStep + patCell / 2;
     hairline(ctx, cx, patBottom, cx, jChipY, { color: COLORS.blue, width: 2, alpha: lpsAlpha });
-    pointerChip(ctx, rc, cx, jChipY, `k ${ci}`, COLORS.blue, lpsAlpha, SEED.badge + 12);
+    pointerChip(ctx, rc, cx, jChipY, s.lpsKLabel, COLORS.blue, lpsAlpha, SEED.badge + 12);
   }
 
   const kChipY = jChipY + 34;
   if (s.k !== null && lpsAlpha > 0.02 && n > 0) {
-    const ck = Math.max(0, Math.min(n - 1, Math.round(s.k)));
-    const cx = patX + ck * patStep + patCell / 2;
+    const position = Math.max(0, Math.min(n - 1, s.k));
+    const cx = patX + position * patStep + patCell / 2;
     hairline(ctx, cx, patBottom, cx, kChipY, { color: COLORS.amber, width: 2, alpha: lpsAlpha });
-    pointerChip(ctx, rc, cx, kChipY, `len ${ck}`, COLORS.amber, lpsAlpha, SEED.badge + 13);
+    pointerChip(ctx, rc, cx, kChipY, s.lpsLenLabel, COLORS.amber, lpsAlpha, SEED.badge + 13);
   }
 
   /* ---------------- lps prefix length bracket ---------------- */
   if (lpsAlpha > 0.02 && s.len !== null && n > 0) {
-    const count = Math.max(0, Math.min(n, Math.round(s.len)));
+    const count = Math.max(0, Math.min(n, s.len));
     const y = patY - 40;
-    const bracketX1 = patX + (patStep - patCell) / 2;
+    const bracketX1 = patX;
     if (count > 0) {
-      const x2 = patX + (count - 1) * patStep + (patStep + patCell) / 2;
+      const x2 = patX + Math.max(0, (count - 1) * patStep + patCell);
       hairline(ctx, bracketX1, y, x2, y, { color: COLORS.amber, width: 2.4, alpha: lpsAlpha });
       hairline(ctx, bracketX1, y, bracketX1, y + 9, { color: COLORS.amber, width: 2.4, alpha: lpsAlpha });
       hairline(ctx, x2, y, x2, y + 9, { color: COLORS.amber, width: 2.4, alpha: lpsAlpha });
@@ -1114,9 +1126,10 @@ function drawStage(ctx, rc, s) {
   if (s.op === 'lpsFallback' && s.referencedLps !== null && s.kPrev !== null && lpsAlpha > 0.02 && n > 0) {
     const fromK = Math.max(0, Math.min(n - 1, Math.round(s.kPrev)));
     const toK = Math.max(0, Math.min(n - 1, Math.round(s.k)));
+    const toPosition = Math.max(0, Math.min(n - 1, s.k));
     const targetK = s.kTarget === null ? toK : Math.round(s.kTarget);
     const ax1 = patX + fromK * patStep + patCell / 2;
-    const ax2 = patX + toK * patStep + patCell / 2;
+    const ax2 = patX + toPosition * patStep + patCell / 2;
     if (Math.abs(ax2 - ax1) > 6) {
       arcArrow(ctx, ax1, patY - 8, ax2, patY - 8, {
         color: COLORS.amber,
@@ -1185,7 +1198,7 @@ function drawFooter(ctx, s) {
   });
 }
 
-function drawTable(ctx, rc, s) {
+function drawTable(ctx, s) {
   const count = s.lps.length;
   const t = L.table;
 
@@ -1217,14 +1230,13 @@ function drawTable(ctx, rc, s) {
     const isReferenced = s.referencedLps !== null && Math.round(s.referencedLps) === idx;
     const isK = s.mix < 0.5 && s.k !== null && Math.round(s.k) === idx;
 
-    cellRect(ctx, rc, x, t.headY, cellW, t.headH, String(idx), {
+    cellRect(ctx, x, t.headY, cellW, t.headH, String(idx), {
       fill: isWritten ? COLORS.greenSoft : COLORS.paperDeep,
       stroke: COLORS.line,
       textColor: isWritten ? COLORS.greenDeep : COLORS.inkSoft,
       strokeWidth: 1.4,
       weight: 600,
       fontSize: Math.max(14, Math.min(22, cellW * 0.2)),
-      seed: SEED.table + idx,
     });
     const item = s.lps[idx];
     const alpha = item ? item.alpha : 0;
@@ -1241,18 +1253,19 @@ function drawTable(ctx, rc, s) {
       stroke = COLORS.amber;
       inkColor = COLORS.amber;
     }
-    cellRect(ctx, rc, x, t.valueY, cellW, t.valueH, value, {
+    if (isK) {
+      fill = COLORS.amberSoft;
+      stroke = COLORS.amber;
+      inkColor = COLORS.amber;
+    }
+    cellRect(ctx, x, t.valueY, cellW, t.valueH, value, {
       fill,
       stroke,
       textColor: alpha < 0.5 ? COLORS.inkFaint : inkColor,
       alpha: 0.35 + 0.65 * alpha,
       strokeWidth: 1.8,
       fontSize: Math.max(18, Math.min(34, cellW * 0.32)),
-      seed: SEED.table + 100 + idx,
     });
-    if (isK) {
-      ring(ctx, x, t.valueY, cellW, t.valueH, COLORS.amber, 0.8, 2.4);
-    }
   }
 }
 
@@ -1293,6 +1306,6 @@ export function drawFrame(canvas, timeline, frame) {
   drawTopBar(ctx, scene);
   drawMessage(ctx, scene);
   drawStage(ctx, rc, scene);
-  drawTable(ctx, rc, scene);
+  drawTable(ctx, scene);
   drawFooter(ctx, scene);
 }
