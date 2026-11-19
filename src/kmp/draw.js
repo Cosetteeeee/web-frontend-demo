@@ -6,7 +6,7 @@ import { HEIGHT, WIDTH, locateFrame } from './engine.js';
  * ------------------------------------------------------------------ */
 
 const COLORS = {
-  paper: '#F5F1E6',
+  paper: '#FFFFFF',
   paperDeep: '#ECE5D3',
   panel: '#FFFDF6',
   ink: '#2C2822',

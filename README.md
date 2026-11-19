@@ -33,7 +33,7 @@ npm run preview
 - Python / JavaScript 代码切换和当前操作行高亮。
 - 与动画同步的英文运行日志。
 - 六道动态测验题、答案解释和相关步骤回看。
-- 讲解视图、课程搜索、侧栏折叠、收藏及链接分享。
+- 讲解视图、本课阶段与概念导航、侧栏折叠、收藏及链接分享。
 - 本地保存最近输入、代码语言、播放速度和收藏状态。
 
 ## 数据与代码结构
@@ -43,7 +43,10 @@ npm run preview
 - `src/kmp/KmpCanvas.jsx`、`src/kmp/draw.js`：Remotion + rough.js 场景。
 - `src/kmp/code.js`：双语言代码和行映射。
 - `src/kmp/quiz.js`：重叠用例与动态测验生成。
-- `src/components/`：播放器、配置、代码、测验、侧栏和讲解组件。
+- `src/components/Inspector.jsx`、`Splitter.jsx`：右栏宽度与三块卡片高度的拖拽伸缩。宽度按视口比例保存（默认 27%，上限 38%，下限 300px），三块高度按比例保存，窗口缩放时整体等比跟随，不设固定像素上限；键盘方向键可微调。
+- `src/components/inkFrame.js`、`InkCard.jsx`、`InkRule.jsx`、`InkOutline.jsx`：手绘墨线。外框与选中态方框都只描一道线（`disableMultiStroke` + `preserveVertices`），线条细而连续；尺寸变化由 ResizeObserver 触发重绘。
+- `src/components/`：播放器、配置、代码、测验、侧栏和讲解组件；代码、输入、日志面板和播放条都套在同一套 `InkCard` 外框里，彼此独立而非连体分隔。
+- `src/styles.css`：设计令牌与排版。全站字体为自托管的 JetBrains Mono（`@fontsource/jetbrains-mono`），中文回退到 PingFang SC / Microsoft YaHei；页面与画布背景均为纯白。
 - `src/App.jsx`：页面状态与模块联动。
 
 快捷键：空格播放/暂停，左右方向键步进，`R` 重置，`[` / `]` 切换算法阶段。输入控件聚焦时快捷键不会拦截编辑操作。
