@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Dices, Play, SlidersHorizontal } from 'lucide-react';
+import { Check, Dices, SlidersHorizontal } from 'lucide-react';
+import InkCard from './InkCard.jsx';
+import InkRule from './InkRule.jsx';
 
 export default function ConfigPanel({ config, presets, disabled, onApply, onRandom }) {
   const [text, setText] = useState(config.text);
@@ -34,11 +36,12 @@ export default function ConfigPanel({ config, presets, disabled, onApply, onRand
   };
 
   return (
-    <section className="config-panel" aria-label="输入配置">
+    <InkCard className="config-panel" aria-label="输入配置" seed={57}>
       <header className="panel-header">
-        <div className="panel-title"><SlidersHorizontal size={15} />输入</div>
+        <div className="panel-title"><SlidersHorizontal size={16} />输入</div>
         {disabled && <span className="panel-note">暂停动画或退出测验后可修改</span>}
       </header>
+      <InkRule seed={43} />
       <div className="config-body">
         <div className="field-group">
           <span className="field-label">变体</span>
@@ -47,22 +50,29 @@ export default function ConfigPanel({ config, presets, disabled, onApply, onRand
             <button type="button" role="tab" aria-selected={config.mode === 'advanceI'} disabled={disabled} onClick={() => apply({ mode: 'advanceI' })}>advance i (bug)</button>
           </div>
         </div>
+
         <label className="field-group">
           <span className="field-label">文本</span>
           <input aria-label="要搜索的文本" value={text} disabled={disabled} maxLength={16} autoCapitalize="characters" spellCheck={false} placeholder="例如：ABABABACA" onChange={(event) => setText(event.target.value)} onKeyDown={onEnter} />
           <span className="field-help">0–16 个大写英文字母 A–Z（允许空文本）</span>
         </label>
+
         <label className="field-group">
           <span className="field-label">模式串</span>
           <input aria-label="要查找的模式串" value={pattern} disabled={disabled} maxLength={10} autoCapitalize="characters" spellCheck={false} placeholder="例如：ABABACA" onChange={(event) => setPattern(event.target.value)} onKeyDown={onEnter} />
           <span className="field-help">1–10 个大写英文字母 A–Z</span>
         </label>
-        <p className="field-note">A–Z 限制用于保持画布清晰；KMP 可处理任何能判断相等的序列。</p>
+
+        <p className="field-note">A–Z 限制只为保持画布清晰；KMP 可处理任何可判等序列。空模式串因各库返回值约定不同而不接受。</p>
         {error && <p className="form-error" role="alert">{error}</p>}
+
         <div className="apply-row">
-          <button className="icon-button" type="button" aria-label="生成一组重叠丰富的文本与模式串" title="生成一组重叠丰富的文本与模式串" disabled={disabled} onClick={onRandom}><Dices size={16} /></button>
-          <button className="primary-button apply-button" type="button" disabled={disabled} onClick={() => apply()}><Play size={14} />应用</button>
+          <button className="icon-button roll-button" type="button" aria-label="生成一组重叠丰富的文本与模式串" title="生成一组重叠丰富的文本与模式串" disabled={disabled} onClick={onRandom}><Dices size={16} /></button>
+          <button className="primary-button apply-button" type="button" disabled={disabled} onClick={() => apply()}><Check size={14} />应用</button>
         </div>
+
+        <div className="config-divider" />
+
         <div className="field-group scenario-group">
           <span className="field-label">情景</span>
           <span className="field-help">选择预设，观察边界情况。</span>
@@ -73,6 +83,6 @@ export default function ConfigPanel({ config, presets, disabled, onApply, onRand
           </div>
         </div>
       </div>
-    </section>
+    </InkCard>
   );
 }
