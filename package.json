@@ -9,6 +9,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 5500"
   },
   "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.0",
     "@remotion/player": "^4.0.543",
     "lucide-react": "^1.73.0",
     "react": "^19.3.1",
