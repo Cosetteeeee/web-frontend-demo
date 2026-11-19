@@ -10,6 +10,11 @@ import PlayerControls from './components/PlayerControls.jsx';
 import QuizPanel from './components/QuizPanel.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import Explanation from './components/Explanation.jsx';
+import InkCard from './components/InkCard.jsx';
+import InkRule from './components/InkRule.jsx';
+import InkOutline from './components/InkOutline.jsx';
+import Inspector from './components/Inspector.jsx';
+import Splitter from './components/Splitter.jsx';
 import lessonDataUrl from '../data/d1.json?url';
 
 const STORAGE = {
@@ -17,7 +22,33 @@ const STORAGE = {
   language: 'kmp:language',
   rate: 'kmp:playback-rate',
   bookmark: 'kmp:bookmark',
+  inspectorRatio: 'kmp:inspector-ratio',
 };
+
+/**
+ * 右栏宽度以「视口比例」保存，而不是像素：
+ * 默认 27%，可拖到 38%（参考图右栏约占 38%），下限 300px。
+ * 因为是比例，窗口放大/缩小时右栏跟着一起变，不会卡在一个固定上限。
+ */
+const INSPECTOR_MIN_PX = 300;
+const INSPECTOR_MAX_RATIO = 0.38;
+const INSPECTOR_DEFAULT_RATIO = 0.27;
+
+function clampInspectorRatio(ratio, viewportWidth) {
+  const low = Math.min(INSPECTOR_MIN_PX / viewportWidth, INSPECTOR_MAX_RATIO);
+  return Math.min(Math.max(ratio, low), INSPECTOR_MAX_RATIO);
+}
+
+function inspectorWidthOf(ratio, viewportWidth) {
+  const max = Math.max(INSPECTOR_MIN_PX, Math.round(viewportWidth * INSPECTOR_MAX_RATIO));
+  return Math.round(Math.min(Math.max(clampInspectorRatio(ratio, viewportWidth) * viewportWidth, INSPECTOR_MIN_PX), max));
+}
+
+function storedInspectorRatio() {
+  const saved = Number(localStorage.getItem(STORAGE.inspectorRatio));
+  if (Number.isFinite(saved) && saved > 0) return Math.min(Math.max(saved, 0.12), INSPECTOR_MAX_RATIO);
+  return INSPECTOR_DEFAULT_RATIO;
+}
 
 function storedConfig(fallback) {
   try {
@@ -34,19 +65,34 @@ function LogPanel({ logs, onClear }) {
     if (element) element.scrollTop = element.scrollHeight;
   }, [logs]);
   return (
-    <section className="logs-panel" aria-label="运行日志">
+    <InkCard className="logs-panel" aria-label="运行日志" seed={89}>
       <header className="panel-header">
-        <div className="panel-title"><ScrollText size={15} />日志</div>
-        <button className="icon-button" type="button" aria-label="清空日志" onClick={onClear}><Trash2 size={14} /></button>
+        <div className="panel-title"><ScrollText size={16} />日志</div>
+        <button className="icon-button" type="button" aria-label="清空日志" onClick={onClear}><Trash2 size={15} /></button>
       </header>
-      <div className="logs-scroll" ref={scrollRef}>
-        {logs.length === 0 ? <p className="empty-log">播放或单步执行后，这里会记录算法事件。</p> : (
+      <InkRule seed={67} />
+      <div className={`logs-scroll ${logs.length === 0 ? 'is-empty' : ''}`} ref={scrollRef}>
+        {logs.length === 0 ? (
+          <div className="logs-empty">
+            <ScrollText size={26} strokeWidth={1.5} aria-hidden="true" />
+            <p>点击播放查看执行日志</p>
+          </div>
+        ) : (
           <ol>
-            {logs.map((log) => <li key={`${log.step}-${log.phase}`}><span>{log.step + 1}</span><p>{log.label}</p></li>)}
+            {logs.map((log, index) => {
+              const latest = index === logs.length - 1;
+              return (
+                <li key={`${log.step}-${log.phase}`} className={latest ? 'is-latest' : undefined}>
+                  <span className="log-index">{index + 1}</span>
+                  <span className="log-dot" aria-hidden="true" />
+                  <p>{log.label}</p>
+                </li>
+              );
+            })}
           </ol>
         )}
       </div>
-    </section>
+    </InkCard>
   );
 }
 
@@ -61,10 +107,16 @@ export default function App() {
   const [logs, setLogs] = useState([]);
   const [view, setView] = useState('visual');
   const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 1051px)').matches);
-  const [query, setQuery] = useState('');
+  const [explanationSection, setExplanationSection] = useState(null);
   const [bookmarked, setBookmarked] = useState(() => localStorage.getItem(STORAGE.bookmark) === 'true');
   const [toast, setToast] = useState('');
   const [quiz, setQuiz] = useState(null);
+  const [inspectorRatio, setInspectorRatio] = useState(storedInspectorRatio);
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
+  const ratioStartRef = useRef(inspectorRatio);
+  const ratioRef = useRef(inspectorRatio);
+  ratioRef.current = inspectorRatio;
+  const inspectorWidth = inspectorWidthOf(inspectorRatio, viewportWidth);
   const playerRef = useRef(null);
   const quizOriginRef = useRef(null);
   const logTimelineRef = useRef(null);
@@ -204,6 +256,14 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [jumpPhase, reset, step, togglePlay]);
 
+  useEffect(() => {
+    const onResize = () => {
+      setViewportWidth(window.innerWidth);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
   const applyConfig = useCallback((next) => {
     pause();
     setConfig({ text: next.text, pattern: next.pattern, mode: next.mode });
@@ -229,6 +289,23 @@ export default function App() {
     seek(getStepBoundary(timeline, index));
   }, [pause, seek, timeline]);
 
+  const showStage = useCallback((stage) => {
+    const target = timeline.steps.findIndex((item) => item.stage === stage);
+    if (target < 0) return;
+    pause();
+    setView('visual');
+    seek(getStepBoundary(timeline, target));
+    if (window.matchMedia('(max-width: 1050px)').matches) setSidebarOpen(false);
+  }, [pause, seek, timeline]);
+
+  const showConcept = useCallback((section) => {
+    pause();
+    setExplanationSection(section);
+    setView('explain');
+    if (window.matchMedia('(max-width: 1050px)').matches) setSidebarOpen(false);
+  }, [pause]);
+
+  // 右栏拖宽到接近上限时，播放控制行按比例逐级省略，最多到「只保留计时起点」。
   if (loadError) {
     return <main className="loading-screen"><h1>无法加载课程</h1><p>{loadError}</p><button className="primary-button" onClick={loadLesson}>重试</button></main>;
   }
@@ -242,7 +319,7 @@ export default function App() {
         <button className={`rail-link ${view === 'visual' ? 'is-active' : ''}`} type="button" aria-label="首页" title="首页" onClick={() => setView('visual')}><Home size={20} /></button>
         <div className="rail-group">
           <button className={`rail-link ${view === 'visual' ? 'is-active' : ''}`} type="button" aria-label="算法" title="算法" onClick={() => setView('visual')}><Binary size={20} /></button>
-          <button className={`rail-link ${view === 'explain' ? 'is-active' : ''}`} type="button" aria-label="讲解" title="讲解" onClick={() => setView('explain')}><BookOpen size={20} /></button>
+          <button className={`rail-link ${view === 'explain' ? 'is-active' : ''}`} type="button" aria-label="讲解" title="讲解" onClick={() => showConcept(null)}><BookOpen size={20} /></button>
         </div>
         <div className="rail-spacer" />
         <button className="rail-link" type="button" aria-label="键盘快捷键" title="键盘快捷键" onClick={() => setToast('空格：播放/暂停 · ←/→：步进 · R：重置 · [/]：阶段')}><Keyboard size={19} /></button>
@@ -256,8 +333,8 @@ export default function App() {
             <nav className="breadcrumb" aria-label="面包屑"><span>算法</span><span>/</span><strong>字符串算法</strong></nav>
           </div>
           <div className="view-tabs" role="tablist" aria-label="课程视图">
-            <button type="button" role="tab" aria-selected={view === 'visual'} onClick={() => setView('visual')}><Binary size={14} />可视化</button>
-            <button type="button" role="tab" aria-selected={view === 'explain'} onClick={() => setView('explain')}><BookOpen size={14} />讲解</button>
+            <button type="button" role="tab" aria-selected={view === 'visual'} onClick={() => setView('visual')}>{view === 'visual' && <InkOutline radius={7} seed={5} />}<Binary size={14} />可视化</button>
+            <button type="button" role="tab" aria-selected={view === 'explain'} onClick={() => showConcept(null)}>{view === 'explain' && <InkOutline radius={7} seed={9} />}<BookOpen size={14} />讲解</button>
           </div>
           <div className="header-actions">
             <button className={`icon-button ${bookmarked ? 'is-bookmarked' : ''}`} type="button" aria-label="收藏" aria-pressed={bookmarked} onClick={() => {
@@ -276,10 +353,10 @@ export default function App() {
         </header>
 
         <div className="topic-body">
-          <Sidebar navigation={lesson.navigation} query={query} onQuery={setQuery} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-          {sidebarOpen && <button className="sidebar-backdrop" type="button" aria-label="关闭课程目录" onClick={() => setSidebarOpen(false)} />}
-          {view === 'explain' ? <Explanation lesson={lesson} /> : (
-            <main className="lesson-main">
+          <Sidebar lesson={lesson} view={view} currentStage={currentStep.stage} selectedSection={explanationSection} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onStage={showStage} onConcept={showConcept} />
+          {sidebarOpen && <button className="sidebar-backdrop" type="button" aria-label="关闭本课导航" onClick={() => setSidebarOpen(false)} />}
+          {view === 'explain' ? <Explanation lesson={lesson} selectedSection={explanationSection} /> : (
+            <main className="lesson-main" style={{ '--inspector-width': `${inspectorWidth}px` }}>
               <section className="visual-panel" aria-label="KMP 动画工作台">
                 <div className="player-stage">
                   <Player
@@ -332,11 +409,24 @@ export default function App() {
                 />
               </section>
 
-              <aside className="inspector" aria-label="代码、输入和日志">
-                <CodePanel language={language} onLanguageChange={setLanguage} mode={config.mode} op={currentStep.op} />
-                <ConfigPanel config={config} presets={lesson.presets} disabled={isPlaying || Boolean(quiz)} onApply={applyConfig} onRandom={() => applyConfig(generateOverlapCase(config.mode))} />
-                <LogPanel logs={logs} onClear={() => setLogs([])} />
-              </aside>
+              <Splitter
+                orientation="vertical"
+                label="调整动画区与右栏的宽度"
+                onStart={() => { ratioStartRef.current = inspectorRatio; }}
+                onDrag={(delta) => {
+                  const startPx = inspectorWidthOf(ratioStartRef.current, viewportWidth);
+                  const next = clampInspectorRatio((startPx - delta) / viewportWidth, viewportWidth);
+                  ratioRef.current = next;
+                  setInspectorRatio(next);
+                }}
+                onEnd={() => { try { localStorage.setItem(STORAGE.inspectorRatio, String(ratioRef.current)); } catch { /* 隐私模式下忽略 */ } }}
+              />
+
+              <Inspector
+                code={<CodePanel language={language} onLanguageChange={setLanguage} mode={config.mode} op={currentStep.op} />}
+                config={<ConfigPanel config={config} presets={lesson.presets} disabled={isPlaying || Boolean(quiz)} onApply={applyConfig} onRandom={() => applyConfig(generateOverlapCase(config.mode))} />}
+                logs={<LogPanel logs={logs} onClear={() => setLogs([])} />}
+              />
             </main>
           )}
         </div>
