@@ -17,6 +17,7 @@ export default function Splitter({ orientation = 'horizontal', onStart, onDrag, 
     event.currentTarget.setPointerCapture(event.pointerId);
     startRef.current = position(event);
     lastRef.current = 0;
+    document.body.style.userSelect = 'none';
     onStart?.();
   };
 
@@ -35,6 +36,7 @@ export default function Splitter({ orientation = 'horizontal', onStart, onDrag, 
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
+    document.body.style.userSelect = '';
     onEnd?.();
   };
 
