@@ -27,14 +27,19 @@
       "config": { "text": "ABA", "pattern": "ABABACA", "mode": "correct" }
     }
   ],
-  "navigation": [
-    { "label": "数据结构", "items": ["动态数组", "栈", "单调栈", "队列", "链表"] },
-    { "label": "排序算法", "items": ["冒泡排序", "选择排序", "插入排序", "归并排序", "快速排序"] },
-    { "label": "搜索算法", "items": ["线性查找", "二分查找", "双指针", "滑动窗口", "前缀和"] },
-    { "label": "字符串算法", "items": ["KMP 字符串匹配", "Rabin-Karp", "后缀数组"] },
-    { "label": "回溯", "items": ["N 皇后", "全排列", "数独求解器"] },
-    { "label": "动态规划", "items": ["斐波那契与记忆化", "找零钱", "最长公共子序列", "编辑距离"] }
-  ],
+  "sidebar": {
+    "tagline": "从前缀边界到线性匹配",
+    "stages": [
+      { "id": "lps", "label": "构造 LPS 表", "description": "找到最长相等真前后缀" },
+      { "id": "search", "label": "匹配与回退", "description": "复用边界，文本指针不回退" }
+    ],
+    "concepts": [
+      { "title": "为什么需要 KMP", "section": 0 },
+      { "title": "理解 LPS", "section": 1 },
+      { "title": "失配后如何回退", "section": 3 },
+      { "title": "正确与错误实现", "section": 4 }
+    ]
+  },
   "explanation": [
     {
       "title": "为什么需要 KMP",
