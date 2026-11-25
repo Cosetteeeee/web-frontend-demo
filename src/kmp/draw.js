@@ -1,4 +1,3 @@
-import rough from 'roughjs';
 import { HEIGHT, WIDTH, locateFrame } from './engine.js';
 
 /* ------------------------------------------------------------------ *
@@ -7,24 +6,24 @@ import { HEIGHT, WIDTH, locateFrame } from './engine.js';
 
 const COLORS = {
   paper: '#FFFFFF',
-  paperDeep: '#ECE5D3',
-  panel: '#FFFDF6',
-  ink: '#2C2822',
-  inkSoft: '#6C6353',
-  inkFaint: '#9A9180',
-  line: '#C3B9A2',
-  rule: '#DED4BF',
-  green: '#3D8C5A',
-  greenDeep: '#245C3B',
-  greenSoft: '#DCEBDD',
-  amber: '#BC8128',
-  amberSoft: '#F5E6C7',
-  red: '#B2453A',
-  redSoft: '#F4D9D4',
-  blue: '#376A98',
-  blueSoft: '#DCE7F3',
-  violet: '#6B5796',
-  violetSoft: '#E6E1F1',
+  paperDeep: '#F4F5F6',
+  panel: '#FFFFFF',
+  ink: '#17181A',
+  inkSoft: '#55595F',
+  inkFaint: '#9A9EA4',
+  line: '#E1E3E6',
+  rule: '#ECECEE',
+  green: '#2E7D57',
+  greenDeep: '#1F5C3F',
+  greenSoft: '#E7F4EE',
+  amber: '#B4771A',
+  amberSoft: '#FBF2E2',
+  red: '#C0453B',
+  redSoft: '#FBECEA',
+  blue: '#2F6BDA',
+  blueSoft: '#EAF1FD',
+  violet: '#5B57A6',
+  violetSoft: '#EEEDF9',
 };
 
 const sans = (weight, size) =>
@@ -33,15 +32,17 @@ const mono = (weight, size) =>
   `${weight} ${size}px "Cascadia Mono", "JetBrains Mono", ui-monospace, Consolas, monospace`;
 
 const L = {
-  margin: 96,
-  topY: 96,
-  ruleY: 128,
-  msg: { x: 380, y: 152, w: 1160, h: 92 },
-  lpsRow: { y: 396, h: 116 },
-  text: { y: 286, h: 116 },
-  pattern: { y: 506, h: 116 },
-  table: { headY: 776, headH: 46, valueY: 822, valueH: 72, step: 120, cell: 108 },
-  footerY: 934,
+  margin: 104,
+  topY: 86,
+  ruleY: 118,
+  msg: { x: 560, y: 122, w: 800, h: 62 },
+  /* 两行各留出上/下 40px 放 i、j 标签，中间的 88px 只放比较连线与 = 徽标 */
+  lpsRow: { y: 330, h: 96 },
+  text: { y: 256, h: 96 },
+  pattern: { y: 440, h: 96 },
+  statusY: 626,
+  table: { captionY: 664, headY: 676, headH: 30, valueY: 710, valueH: 56, step: 84, cell: 72 },
+  footerY: 812,
 };
 
 const SEED = { card: 101, badge: 307 };
@@ -87,9 +88,9 @@ function fmtIdx(value) {
 function pointerLabel(name, from, to) {
   const start = numOr(from);
   const end = numOr(to);
-  if (end === null) return `${name} ?`;
-  if (start === null || Math.round(start) === Math.round(end)) return `${name} ${Math.round(end)}`;
-  return `${name} ${Math.round(start)} → ${Math.round(end)}`;
+  if (end === null) return `${name}=?`;
+  if (start === null || Math.round(start) === Math.round(end)) return `${name}=${Math.round(end)}`;
+  return `${name}=${Math.round(start)}→${Math.round(end)}`;
 }
 
 function normRange(value) {
@@ -240,24 +241,28 @@ function wrapText(ctx, str, maxWidth, font, maxLines = 2) {
   return kept;
 }
 
-function card(ctx, rc, x, y, w, h, opts = {}) {
+function card(ctx, x, y, w, h, opts = {}) {
   const {
-    seed = SEED.card,
     stroke = COLORS.line,
-    strokeWidth = 1.8,
+    strokeWidth = 1,
     fill = null,
     alpha = 1,
-    roughness = 0.9,
+    radius = 10,
   } = opts;
   if (alpha <= 0.004) return;
   ctx.save();
   ctx.globalAlpha = clamp01(alpha);
-  const options = { seed, roughness, bowing: 0.8, stroke, strokeWidth };
+  ctx.beginPath();
+  roundRectPath(ctx, x, y, w, h, radius);
   if (fill) {
-    options.fill = fill;
-    options.fillStyle = 'solid';
+    ctx.fillStyle = fill;
+    ctx.fill();
   }
-  rc.rectangle(x, y, w, h, options);
+  if (strokeWidth > 0) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = strokeWidth;
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -374,20 +379,22 @@ function cellRect(ctx, x, y, w, h, ch, opts = {}) {
     stroke = COLORS.line,
     textColor = COLORS.ink,
     alpha = 1,
-    strokeWidth = 2,
-    weight = 700,
-    fontSize = Math.max(11, Math.min(w, h) * 0.48),
+    strokeWidth = 1,
+    weight = 600,
+    fontSize = Math.max(11, Math.min(w, h) * 0.42),
   } = opts;
   if (alpha <= 0.004) return;
   ctx.save();
   ctx.globalAlpha = clamp01(alpha);
   ctx.beginPath();
-  roundRectPath(ctx, x, y, w, h, Math.min(18, w * 0.16, h * 0.2));
+  roundRectPath(ctx, x, y, w, h, Math.min(12, w * 0.14, h * 0.18));
   ctx.fillStyle = fill;
   ctx.fill();
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = strokeWidth;
-  ctx.stroke();
+  if (strokeWidth > 0) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = strokeWidth;
+    ctx.stroke();
+  }
   ctx.restore();
   text(ctx, ch, x + w / 2, y + h / 2 + 1, {
     size: fontSize,
@@ -404,15 +411,25 @@ function cell(ctx, x, y, size, ch, opts = {}) {
   cellRect(ctx, x, y, size, size, ch, opts);
 }
 
-function pointerChip(ctx, rc, cx, y, label, color, alpha, seed) {
-  const w = Math.max(46, measureText(ctx, label, mono(700, 17)) + 24);
-  const h = 28;
+function markerDot(ctx, x, y, color, alpha, r = 3) {
+  if (alpha <= 0.02) return;
+  ctx.save();
+  ctx.globalAlpha = clamp01(alpha);
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
+
+function pointerChip(ctx, cx, y, label, color, alpha) {
+  const w = Math.max(38, measureText(ctx, label, mono(600, 14)) + 20);
+  const h = 24;
   const x = cx - w / 2;
-  wash(ctx, x, y, w, h, { fill: 'rgba(255,253,246,0.94)', radius: 9, alpha });
-  card(ctx, rc, x, y, w, h, { seed, stroke: color, strokeWidth: 1.6, alpha, roughness: 0.6 });
+  card(ctx, x, y, w, h, { stroke: color, strokeWidth: 1, fill: COLORS.paper, alpha, radius: 999 });
   text(ctx, label, cx, y + h / 2 + 1, {
-    size: 17,
-    weight: 700,
+    size: 14,
+    weight: 600,
     family: 'mono',
     color,
     align: 'center',
@@ -446,6 +463,73 @@ function resolveCompareEqual(step) {
   return a === b;
 }
 
+/* 画布里的步骤说明用中文：引擎里的 message 仍保留英文给日志面板。 */
+export function zhMessage(step, text, pattern) {
+  if (!step) return '';
+  const t = String(text || '');
+  const p = String(pattern || '');
+  const ch = (str, idx) => {
+    const n = numOr(idx);
+    return n !== null && n >= 0 && n < str.length ? str[Math.round(n)] : '?';
+  };
+  const i = numOr(step.i);
+  const k = numOr(step.k);
+  const j = numOr(step.j);
+  const w = numOr(step.writtenLpsIndex);
+  const ref = numOr(step.referencedLpsIndex);
+  const retained = numOr(step.retainedLength);
+  const skipped = numOr(step.skippedTextIndex);
+  const expected = numOr(step.expectedMatchIndex);
+  const ct = numOr(step.comparedTextIndex);
+  const cp = numOr(step.comparedPatternIndex);
+  const claimed = normRange(step.claimedMatchRange);
+
+  switch (step.op) {
+    case 'lpsInit':
+      return w === null
+        ? '初始化 lps[0] = 0，候选前缀长度 k = 0，待处理下标 i = 1。'
+        : `初始化：lps[0] = 0，k = 0，i = ${fmtIdx(i)}。`;
+    case 'lpsReady':
+      return 'lps 构造完成，下面进入匹配阶段。';
+    case 'lpsExtend':
+      return `pattern[${fmtIdx(w)}] = "${ch(p, w)}" 与 pattern[${fmtIdx(cp)}] = "${ch(p, cp)}" 相等，前缀延长：lps[${fmtIdx(w)}] = ${fmtIdx(k)}。`;
+    case 'lpsCompare':
+      return `pattern[${fmtIdx(i)}] = "${ch(p, i)}" 与 pattern[${fmtIdx(k)}] = "${ch(p, k)}" 不相等，且 k = ${fmtIdx(k)} > 0，候选前缀无法延长。`;
+    case 'lpsFallback':
+      return `沿前缀链回退：k = lps[${fmtIdx(ref)}] = ${fmtIdx(retained)}，i 保持在 ${fmtIdx(i)}。`;
+    case 'lpsZero':
+      return `pattern[${fmtIdx(w)}] = "${ch(p, w)}" 与 pattern[0] = "${ch(p, 0)}" 不相等且 k = 0，所以 lps[${fmtIdx(w)}] = 0。`;
+    case 'searchInit':
+      return '从 i = 0、j = 0 开始扫描：模式串第 0 位与文本第 0 位对齐。';
+    case 'searchCompare': {
+      const equal = ch(t, ct) === ch(p, cp);
+      return `比较 text[${fmtIdx(ct)}] = "${ch(t, ct)}" 与 pattern[${fmtIdx(cp)}] = "${ch(p, cp)}"：${equal ? '相等，两个指针都前进' : '不相等'}。`;
+    }
+    case 'searchAdvance':
+      return `匹配 pattern[${fmtIdx(j - 1)}]，两个指针前进：i = ${fmtIdx(i)}，j = ${fmtIdx(j)}。`;
+    case 'searchFallback':
+      return `失配回退：j = lps[${fmtIdx(ref)}] = ${fmtIdx(retained)}，i 保持 ${fmtIdx(i)} 不动。`;
+    case 'bugAdvance':
+      return `缺陷：回退后又执行 i += 1，text[${fmtIdx(skipped)}] 再也不会被比较。`;
+    case 'searchSkip':
+      return `text[${fmtIdx(skipped)}] = "${ch(t, skipped)}" 不能作为起点，i 移到 ${fmtIdx(i)}。`;
+    case 'found': {
+      const start = claimed ? claimed.start : numOr(step.alignment);
+      const from = start === null ? 0 : start;
+      const to = from + p.length - 1;
+      return `匹配成功：text[${from}..${to}] = "${t.slice(from, to + 1)}"，起点是文本下标 ${from}。`;
+    }
+    case 'notFound':
+      return '扫描结束：模式串没有出现在文本中。';
+    case 'missed':
+      return `缺陷版本漏掉了真实起点 ${fmtIdx(expected)}。`;
+    case 'wrongMatch':
+      return `缺陷版本误报匹配，声称起点 ${fmtIdx(claimed ? claimed.start : null)}。`;
+    default:
+      return '';
+  }
+}
+
 /* ------------------------------------------------------------------ *
  * Scene resolution (linear interpolation between prev/current snapshot)
  * ------------------------------------------------------------------ */
@@ -460,10 +544,16 @@ function buildScene(timeline, frame) {
   const prev = index > 0 ? steps[index - 1] || cur : cur;
   const stepDuration = Math.max(1, Math.round(numOr(loc.stepDuration) ?? 1));
   const stepFrame = Math.max(0, Math.min(stepDuration - 1, Math.round(numOr(loc.stepFrame) ?? 0)));
-  const t = stepDuration <= 1 ? 1 : clamp01(stepFrame / (stepDuration - 1));
+  /* 参考站实测：颜色/高亮在 1 帧内翻转，位移与淡入约 380-420ms 完成，其余时间静止。
+     这里把插值压缩到每步前 40%（约 0.4s）并用 ease-out 收尾，形成「快过渡 + 停顿」的节奏。 */
+  const transitionFrames = Math.max(3, Math.round(stepDuration * 0.55));
+  const t = stepDuration <= 1 ? 1 : clamp01(stepFrame / transitionFrames);
 
   const op = String(cur.op || '');
-  const motion = ease(t);
+  /* 两端慢、中段快，接近 PPT「平滑」的位移手感 */
+  const motion = t < 0.5 ? 4 * t ** 3 : 1 - ((-2 * t + 2) ** 3) / 2;
+
+
   const mix = lerp(stageMixOf(prev), stageMixOf(cur), motion);
 
   const text = String(cur.text || '');
@@ -509,15 +599,18 @@ function buildScene(timeline, frame) {
     matchedStart = Math.round(numOr(alignCur) ?? alignment);
     matchedCount = n;
   } else if (isResult) {
+    matchedStart = 0;
     matchedCount = 0;
   }
   matchedStart = Math.max(-n, Math.min(Math.max(text.length, 0), matchedStart));
   matchedCount = Math.max(0, Math.min(matchedCount, text.length - Math.max(0, matchedStart)));
 
-  const patMatched = Math.max(
+  const patMatchedRaw = Math.max(
     0,
     Math.min(n, lerp(numOr(len) ?? 0, numOr(searchJ) ?? 0, mix)),
   );
+  /* 结果页不保留残余绿色：成功全绿，失败全白 */
+  const patMatched = isResult ? (op === 'found' ? n : 0) : patMatchedRaw;
 
   const ctCur = numOr(cur.comparedTextIndex);
   const cpCur = numOr(cur.comparedPatternIndex);
@@ -554,18 +647,20 @@ function buildScene(timeline, frame) {
 
   let result = null;
   if (op === 'found') {
-    result = { tone: 'green', label: `匹配成功 · 起点 ${fmtIdx(numOr(alignCur) ?? matchedStart)}` };
+    result = { tone: 'green', label: `匹配成功 · 起点 ${fmtIdx(numOr(alignCur) ?? matchedStart)}`, labelEn: `Match found · start ${fmtIdx(numOr(alignCur) ?? matchedStart)}` };
   } else if (op === 'notFound') {
-    result = { tone: 'red', label: '未找到 · 返回 -1' };
+    result = { tone: 'red', label: '未找到 · 返回 -1', labelEn: 'Not found · return -1' };
   } else if (op === 'missed') {
     result = {
       tone: 'red',
       label: expected === null ? '漏配 · 真实起点被跳过' : `漏配 · 真实起点是 ${fmtIdx(expected)}`,
+      labelEn: expected === null ? 'Missed · the real start was skipped' : `Missed · real start ${fmtIdx(expected)}`,
     };
   } else if (op === 'wrongMatch') {
     result = {
       tone: 'red',
       label: claimedStart === null ? '误报匹配' : `误报 · 声称起点 ${fmtIdx(claimedStart)}`,
+      labelEn: claimedStart === null ? 'False positive' : `False positive · claimed start ${fmtIdx(claimedStart)}`,
     };
   }
 
@@ -623,6 +718,7 @@ function buildScene(timeline, frame) {
     isResult,
     result,
     message,
+    messageZh: zhMessage(cur, text, pattern),
   };
 }
 
@@ -630,18 +726,29 @@ function buildScene(timeline, frame) {
  * Paint sections
  * ------------------------------------------------------------------ */
 
-function drawBackdrop(ctx) {
+function drawBackdrop(ctx, background = 'white') {
   ctx.save();
   ctx.fillStyle = COLORS.paper;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-  ctx.globalAlpha = 0.5;
-  ctx.strokeStyle = COLORS.rule;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(L.margin, L.ruleY);
-  ctx.lineTo(WIDTH - L.margin, L.ruleY);
-  ctx.stroke();
+  if (background === 'grid') {
+    ctx.strokeStyle = 'rgba(58, 54, 51, 0.06)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= WIDTH; x += 48) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, HEIGHT); ctx.stroke();
+    }
+    for (let y = 0; y <= HEIGHT; y += 48) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WIDTH, y); ctx.stroke();
+    }
+  } else if (background === 'dots') {
+    ctx.fillStyle = 'rgba(58, 54, 51, 0.10)';
+    for (let x = 24; x <= WIDTH; x += 48) {
+      for (let y = 24; y <= HEIGHT; y += 48) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
   ctx.restore();
 }
 
@@ -668,15 +775,15 @@ function drawTopBar(ctx, s) {
   const y = L.topY;
 
   text(ctx, 'text', L.margin, y, {
-    size: 20,
-    weight: 600,
+    size: 15,
+    weight: 500,
     color: COLORS.inkFaint,
-    letterSpacing: 1,
+    letterSpacing: 0.6,
   });
-  const labelW = measureText(ctx, 'text', sans(600, 20));
-  text(ctx, '=', L.margin + labelW + 14, y, { size: 20, weight: 500, color: COLORS.inkFaint });
-  const left = fitHeaderString(ctx, s.text ? `"${s.text}"` : '""', 520, 27);
-  text(ctx, left.value, L.margin + labelW + 40, y, {
+  const labelW = measureText(ctx, 'text', sans(500, 15));
+  text(ctx, '=', L.margin + labelW + 10, y, { size: 15, weight: 500, color: COLORS.inkFaint });
+  const left = fitHeaderString(ctx, s.text ? `"${s.text}"` : '""', 520, 23);
+  text(ctx, left.value, L.margin + labelW + 30, y, {
     size: left.size,
     weight: 600,
     family: 'mono',
@@ -684,7 +791,7 @@ function drawTopBar(ctx, s) {
   });
 
   const right = WIDTH - L.margin;
-  const patternValue = fitHeaderString(ctx, s.pattern ? `"${s.pattern}"` : '""', 470, 27);
+  const patternValue = fitHeaderString(ctx, s.pattern ? `"${s.pattern}"` : '""', 470, 23);
   text(ctx, patternValue.value, right, y, {
     size: patternValue.size,
     weight: 600,
@@ -692,84 +799,143 @@ function drawTopBar(ctx, s) {
     color: s.pattern ? COLORS.ink : COLORS.inkFaint,
     align: 'right',
   });
-  text(ctx, 'pattern =', right - patternValue.width - 14, y, {
-    size: 20,
-    weight: 600,
+  text(ctx, 'pattern =', right - patternValue.width - 10, y, {
+    size: 15,
+    weight: 500,
     color: COLORS.inkFaint,
     align: 'right',
-    letterSpacing: 1,
+    letterSpacing: 0.6,
   });
 
   const segments = [
-    { label: '1 · build lps', weight: 1 - s.mix },
-    { label: '2 · search', weight: s.mix },
+    { label: s.lang === 'en' ? '1 · build lps' : '1 · 构造 lps', weight: 1 - s.mix },
+    { label: s.lang === 'en' ? '2 · search' : '2 · 匹配', weight: s.mix },
   ];
-  const widths = segments.map((seg) => measureText(ctx, seg.label, sans(700, 22)));
-  const gap = 60;
+  const widths = segments.map((seg) => measureText(ctx, seg.label, sans(600, 17)));
+  const gap = 44;
   let x = WIDTH / 2 - (widths[0] + widths[1] + gap) / 2;
   segments.forEach((seg, idx) => {
     const active = seg.weight > 0.5;
-    const alpha = 0.32 + 0.68 * seg.weight;
+    const alpha = 0.45 + 0.55 * seg.weight;
     text(ctx, seg.label, x, y, {
-      size: 22,
-      weight: active ? 700 : 500,
+      size: 17,
+      weight: active ? 600 : 500,
       color: active ? COLORS.ink : COLORS.inkFaint,
       alpha,
+      letterSpacing: 0.4,
     });
     if (seg.weight > 0.08) {
       const w = widths[idx];
-      const baseline = y + 14;
+      const baseline = y + 11;
       hairline(ctx, x, baseline, x + w, baseline, {
-        color: idx === 0 ? COLORS.amber : COLORS.green,
-        width: 3,
-        alpha: seg.weight,
+        color: COLORS.ink,
+        width: 2,
+        alpha: seg.weight * 0.85,
+        cap: 'round',
       });
     }
     x += widths[idx] + gap;
   });
 }
 
+const MSG_PAD = 48;
+const MSG_MAX_W = 1180;
+const MSG_MIN_W = 420;
+const MSG_PUNCT = /[，。；：、,.;:!?！？）】」』》]/;
+
+/** 文本框宽度随文案自适应：短句单行、长句两行，并避免标点被甩到行首。 */
+function layoutMessage(ctx, msgText) {
+  const maxText = MSG_MAX_W - MSG_PAD * 2;
+  for (const size of [20, 18, 17, 15]) {
+    const width = measureText(ctx, msgText, sans(500, size));
+    if (width <= maxText) {
+      return {
+        size,
+        lines: [msgText],
+        lineHeight: Math.round(size * 1.4),
+        boxW: Math.max(MSG_MIN_W, Math.min(MSG_MAX_W, Math.ceil(width) + MSG_PAD * 2)),
+      };
+    }
+  }
+
+  const chars = [...msgText];
+  const n = chars.length;
+  const mid = Math.floor(n / 2);
+  for (const size of [18, 17, 16, 15]) {
+    const font = sans(500, size);
+    let best = null;
+    const from = Math.max(2, mid - 10);
+    const to = Math.min(n - 2, mid + 10);
+    for (let k = from; k <= to; k += 1) {
+      if (MSG_PUNCT.test(chars[k]) || chars[k - 1] === ' ') continue;
+      const l1 = chars.slice(0, k).join('');
+      const l2 = chars.slice(k).join('');
+      const w1 = measureText(ctx, l1, font);
+      const w2 = measureText(ctx, l2, font);
+      if (w1 > maxText || w2 > maxText) continue;
+      const score = Math.abs(w1 - w2);
+      if (!best || score < best.score) best = { k, score, w1, w2 };
+    }
+    if (best) {
+      return {
+        size,
+        lines: [chars.slice(0, best.k).join(''), chars.slice(best.k).join('')],
+        lineHeight: Math.round(size * 1.4),
+        boxW: Math.max(MSG_MIN_W, Math.min(MSG_MAX_W, Math.ceil(Math.max(best.w1, best.w2)) + MSG_PAD * 2)),
+      };
+    }
+  }
+
+  return {
+    size: 15,
+    lines: wrapText(ctx, msgText, maxText, sans(500, 15), 2),
+    lineHeight: 21,
+    boxW: MSG_MAX_W,
+  };
+}
+
 function drawMessage(ctx, s) {
-  const { x, y, w, h } = L.msg;
+  const msgText = s.lang === 'en' ? (s.message || '—') : (s.messageZh || s.message || '—');
+  const layout = layoutMessage(ctx, msgText);
+  const boxW = layout.boxW;
+  const boxH = layout.lines.length > 1 ? 84 : 62;
+  /* 顶边固定，单行/双行只向下生长，切换步骤时不会上下跳 */
+  const boxX = (WIDTH - boxW) / 2;
+  const boxY = L.msg.y;
+
+  /* 结果态直接给整框换色：成功绿、失败红，其余中性 */
+  const failed = s.op === 'notFound' || s.op === 'missed' || s.op === 'wrongMatch';
+  const tone = s.op === 'found' ? 'green' : failed ? 'red' : 'neutral';
+  const fill = tone === 'green' ? COLORS.greenSoft : tone === 'red' ? COLORS.redSoft : '#FAFAFB';
+  const stroke = tone === 'green' ? COLORS.green : tone === 'red' ? COLORS.red : COLORS.line;
+  const ink = tone === 'green' ? COLORS.greenDeep : tone === 'red' ? COLORS.red : COLORS.inkSoft;
+
   ctx.save();
   ctx.beginPath();
-  roundRectPath(ctx, x, y, w, h, 20);
-  ctx.fillStyle = COLORS.panel;
-  ctx.globalAlpha = 0.72;
+  roundRectPath(ctx, boxX, boxY, boxW, boxH, 16);
+  ctx.fillStyle = fill;
   ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = 'rgba(150, 139, 118, 0.55)';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = tone === 'neutral' ? 1 : 1.4;
   ctx.stroke();
   ctx.restore();
 
-  const msgText = s.message || '—';
-  const maxWidth = w - 120;
-  let chosen = null;
-  for (const size of [26, 24, 22, 20]) {
-    const lines = wrapText(ctx, msgText, maxWidth, sans(500, size), 2);
-    const lineHeight = Math.round(size * 1.35);
-    if (lines.length > 0 && !lines[lines.length - 1].endsWith('…')) {
-      chosen = { size, lines, lineHeight };
-      break;
-    }
-  }
-  if (!chosen) {
-    chosen = { size: 20, lines: wrapText(ctx, msgText, maxWidth, sans(500, 20), 2), lineHeight: 27 };
-  }
-  const total = chosen.lines.length * chosen.lineHeight;
-  const startY = y + h / 2 - total / 2 + chosen.size * 0.82;
-  chosen.lines.forEach((line, idx) => {
-    text(ctx, line, WIDTH / 2, startY + idx * chosen.lineHeight, {
-      size: chosen.size,
+  /* 文本块按中线对齐：上下留白严格相等，水平、垂直都居中 */
+  const total = layout.lines.length * layout.lineHeight;
+  const firstCenterY = boxY + boxH / 2 - total / 2 + layout.lineHeight / 2;
+  layout.lines.forEach((line, idx) => {
+    text(ctx, line, WIDTH / 2, firstCenterY + idx * layout.lineHeight, {
+      size: layout.size,
       weight: 500,
-      color: COLORS.inkSoft,
+      color: ink,
       align: 'center',
+      baseline: 'middle',
+      letterSpacing: 0.2,
     });
   });
 }
 
-function drawStage(ctx, rc, s) {
+function drawStage(ctx, s) {
   const n = s.n;
   const textLen = s.text.length;
   const mix = s.mix;
@@ -787,9 +953,11 @@ function drawStage(ctx, rc, s) {
   const patCell = lerp(n ? lpsCell : L.pattern.h, textCell, mix);
   const patY = lerp(L.lpsRow.y, L.pattern.y, mix);
   const rawPatX = lerp(lpsX, textX0 + s.alignment * textStep, mix);
-  const maxPatX = Math.max(L.margin, WIDTH - L.margin - n * patStep);
-  const patX = n ? Math.min(Math.max(rawPatX, L.margin), maxPatX) : rawPatX;
+  /* 允许模式串继续右移越过画布：只在左侧留一点边距，越界部分按边缘淡出 */
+  const patX = n ? Math.max(rawPatX, L.margin) : rawPatX;
   const patBottom = patY + patCell;
+  const EDGE_FADE = 96;
+  const edgeFadeAt = (rightEdge) => clamp01((WIDTH - 10 - rightEdge) / EDGE_FADE);
 
   const textAlpha = clamp01(mix);
   const bogusClaim = s.op === 'wrongMatch' || s.op === 'missed';
@@ -806,14 +974,16 @@ function drawStage(ctx, rc, s) {
 
   /* ---------------- text row (search stage) ---------------- */
   if (textLen === 0 && mix > 0.02) {
-    text(ctx, '（空文本：没有可比较的字符）', WIDTH / 2, textY + 44, {
-      size: 26,
+    text(ctx, s.lang === 'en' ? '(empty text: nothing to compare)' : '（空文本：没有可比较的字符）', WIDTH / 2, textY + 44, {
+      size: 20,
       weight: 500,
       color: COLORS.inkFaint,
       align: 'center',
       alpha: textAlpha,
     });
   }
+
+  const textBottom = textY + textCell;
 
   for (let ti = 0; ti < textLen; ti += 1) {
     const x = textX0 + ti * textStep;
@@ -867,13 +1037,37 @@ function drawStage(ctx, rc, s) {
     }
   }
 
-  if (s.matchedCount > 0 && textLen) {
+  if (textLen > 0 && textAlpha > 0.03) {
+    text(ctx, 'text', textX0 - 20, textY + textCell / 2 + 1, {
+      size: 13,
+      weight: 500,
+      color: COLORS.inkFaint,
+      align: 'right',
+      baseline: 'middle',
+      alpha: textAlpha,
+      letterSpacing: 0.4,
+    });
+    if (textStep >= 44) {
+      for (let ti = 0; ti < textLen; ti += 1) {
+        text(ctx, `[${ti}]`, textX0 + ti * textStep + textCell / 2, textBottom + 32, {
+          size: 11,
+          weight: 500,
+          family: 'mono',
+          color: COLORS.inkFaint,
+          align: 'center',
+          alpha: textAlpha * 0.85,
+        });
+      }
+    }
+  }
+
+  if (!s.isResult && s.matchedCount > 0 && textLen) {
     const first = Math.max(0, Math.min(textLen - 1, s.matchedStart));
     const last = Math.max(0, Math.min(textLen - 1, s.matchedStart + s.matchedCount - 1));
     if (last >= first) {
       const x1 = textX0 + first * textStep;
       const x2 = textX0 + last * textStep + textCell;
-      hairline(ctx, x1, textY + textCell + 12, x2, textY + textCell + 12, {
+      hairline(ctx, x1, textY + textCell + 16, x2, textY + textCell + 16, {
         color: COLORS.green,
         width: 5,
         alpha: textAlpha,
@@ -883,83 +1077,88 @@ function drawStage(ctx, rc, s) {
   }
 
   /* ---------------- i pointer / result bracket ---------------- */
-  const textBottom = textY + textCell;
-  const iChipY = textBottom + 8;
+  /* i 挂在主串行上方，箭头向下指入当前比较的格子 */
+  const iChipY = textY - 38;
 
   if (!s.isResult && s.searchI !== null && mix > 0.25 && textLen > 0) {
     const position = Math.max(0, Math.min(textLen - 1, s.searchI));
     const cx = textX0 + position * textStep + textCell / 2;
-    hairline(ctx, cx, textBottom, cx, iChipY, {
+    hairline(ctx, cx, iChipY + 24, cx, textY, {
       color: COLORS.blue,
-      width: 2,
+      width: 1.5,
       alpha: textAlpha,
     });
-    pointerChip(ctx, rc, cx, iChipY, s.searchILabel, COLORS.blue, textAlpha, SEED.badge + 11);
+    arrow(ctx, cx, textY, cx, textY - 6, {
+      color: COLORS.blue,
+      width: 1.5,
+      head: 6,
+      alpha: textAlpha,
+    });
+    markerDot(ctx, cx, textY - 2.6, COLORS.blue, textAlpha, 2.6);
+    pointerChip(ctx, cx, iChipY, s.searchILabel, COLORS.blue, textAlpha);
     if (s.op === 'searchFallback') {
-      text(ctx, 'i 不动', cx - 34, iChipY + 20, {
-        size: 17,
-        weight: 700,
+      text(ctx, s.lang === 'en' ? 'i stays' : 'i 不动', cx, iChipY - 9, {
+        size: 12,
+        weight: 600,
         color: COLORS.green,
-        align: 'right',
+        align: 'center',
         alpha: textAlpha,
       });
     }
   }
 
-  if (s.isResult) {
-    const y = textBottom + 22;
+  if (s.isResult && textLen > 0) {
+    /* 匹配区间框：与首/尾字符格的左右边框严格对齐，突起向上指向 text 行 */
+    const y = textBottom + 48;
+    const cellLeft = (index) => textX0 + index * textStep;
+    const cellRight = (index) => textX0 + index * textStep + textCell;
+
     if (s.op === 'found') {
       const first = Math.max(0, Math.min(textLen - 1, s.matchedStart));
       const last = Math.max(0, Math.min(textLen - 1, s.matchedStart + s.matchedCount - 1));
-      const x1 = textX0 + first * textStep + (textStep - textCell) / 2;
-      const x2 = textX0 + last * textStep + (textStep + textCell) / 2;
-      bracket(ctx, x1, x2, y, { color: COLORS.green, tick: 10, dir: -1, width: 4 });
-      text(ctx, `匹配区间 [${s.matchedStart}, ${s.matchedStart + s.matchedCount - 1}]`, x1 + 14, y + 36, {
-        size: 20,
+      const x1 = cellLeft(first);
+      const x2 = cellRight(last);
+      bracket(ctx, x1, x2, y, { color: COLORS.green, tick: 8, dir: 1, width: 3.2 });
+      text(ctx, s.lang === 'en' ? `Match range [${s.matchedStart}, ${s.matchedStart + s.matchedCount - 1}]` : `匹配区间 [${s.matchedStart}, ${s.matchedStart + s.matchedCount - 1}]`, (x1 + x2) / 2, y + 26, {
+        size: 18,
         weight: 700,
         family: 'mono',
         color: COLORS.green,
+        align: 'center',
       });
-    } else if (s.op === 'notFound') {
-      const x1 = textX0 + (textStep - textCell) / 2;
-      const x2 = textX0 + Math.max(0, textLen - 1) * textStep + (textStep + textCell) / 2;
-      bracket(ctx, x1, x2, y, { color: COLORS.red, tick: 10, dir: -1, width: 3.4, dashed: [10, 8] });
-      text(ctx, '扫描完整个主串 · 没有任何对齐成功', x1 + 14, y + 36, {
-        size: 20,
-        weight: 700,
-        color: COLORS.red,
-      });
-    } else {
+    } else if (s.op !== 'notFound') {
       let slot = 0;
-      if (s.claimedStart !== null && textLen > 0) {
+      if (s.claimedStart !== null) {
         const first = Math.max(0, Math.min(textLen - 1, s.claimedStart));
         const last = Math.max(0, Math.min(textLen - 1, s.claimedStart + Math.max(s.n, 1) - 1));
-        const x1 = textX0 + first * textStep + (textStep - textCell) / 2;
-        const x2 = textX0 + last * textStep + (textStep + textCell) / 2;
+        const x1 = cellLeft(first);
+        const x2 = cellRight(last);
         const yc = y + slot * 50;
-        bracket(ctx, x1, x2, yc, { color: COLORS.red, tick: 10, dir: -1, width: 3.6 });
-        text(ctx, `声称的窗口 [${s.claimedStart}, ${s.claimedStart + Math.max(s.n, 1) - 1}]`, x1 + 14, yc + 26, {
-          size: 18,
+        bracket(ctx, x1, x2, yc, { color: COLORS.red, tick: 8, dir: 1, width: 3.2 });
+        text(ctx, s.lang === 'en' ? `Claimed window [${s.claimedStart}, ${s.claimedStart + Math.max(s.n, 1) - 1}]` : `声称的窗口 [${s.claimedStart}, ${s.claimedStart + Math.max(s.n, 1) - 1}]`, (x1 + x2) / 2, yc + 28, {
+          size: 16,
           weight: 700,
           family: 'mono',
           color: COLORS.red,
+          align: 'center',
         });
         slot += 1;
       }
-      if (s.expected !== null && textLen > 0) {
+      if (s.expected !== null) {
         const ce = Math.round(s.expected);
         if (ce >= 0 && ce < textLen) {
           const first = Math.max(0, Math.min(textLen - 1, ce));
           const last = Math.max(0, Math.min(textLen - 1, ce + Math.max(s.n, 1) - 1));
-          const x1 = textX0 + first * textStep + (textStep - textCell) / 2;
-          const x2 = textX0 + last * textStep + (textStep + textCell) / 2;
+          const x1 = cellLeft(first);
+          const x2 = cellRight(last);
           const ye = y + slot * 50;
-          bracket(ctx, x1, x2, ye, { color: COLORS.green, tick: 10, dir: -1, width: 3, dashed: [9, 7] });
-          text(ctx, `真实匹配区间 [${ce}, ${ce + Math.max(s.n, 1) - 1}]`, x1 + 14, ye + 26, {
-            size: 18,
+          bracket(ctx, x1, x2, ye, { color: COLORS.green, tick: 8, dir: 1, width: 2.6, dashed: [8, 6] });
+          text(ctx, s.lang === 'en' ? `Real match [${ce}, ${ce + Math.max(s.n, 1) - 1}]` : `真实匹配区间 [${ce}, ${ce + Math.max(s.n, 1) - 1}]`, (x1 + x2) / 2, ye + 28, {
+            size: 16,
             weight: 700,
             family: 'mono',
             color: COLORS.green,
+            align: 'center',
           });
         }
       }
@@ -967,8 +1166,7 @@ function drawStage(ctx, rc, s) {
   }
 
   /* ---------------- comparison connector ---------------- */
-  const compareAlpha =
-    textAlpha * (s.compareActive ? Math.min(1, 0.45 + 0.55 * s.t) : clamp01(1 - s.t * 2.2));
+  const compareAlpha = s.compareActive ? textAlpha * Math.min(1, 0.45 + 0.55 * s.t) : 0;
   if (!s.isResult && s.ct !== null && s.cp !== null && mix > 0.2 && compareAlpha > 0.02) {
     const textPosition = Math.max(0, Math.min(textLen - 1, s.ct));
     const patternPosition = Math.max(0, Math.min(n - 1, s.cp));
@@ -996,12 +1194,19 @@ function drawStage(ctx, rc, s) {
         });
       }
       const badgeCx = (tx + px) / 2;
-      const badgeCy = yBottom - 30;
+      const badgeCy = (yTop + yBottom) / 2;
       const equal = s.compareEqual;
       const boxTone = equal ? COLORS.green : COLORS.red;
-      wash(ctx, badgeCx - 22, badgeCy - 22, 44, 44, {
+      /* 先铺一块不透明的白底，盖住穿过徽标的虚线，避免“穿模” */
+      ctx.save();
+      ctx.beginPath();
+      roundRectPath(ctx, badgeCx - 23, badgeCy - 23, 46, 46, 14);
+      ctx.fillStyle = COLORS.paper;
+      ctx.fill();
+      ctx.restore();
+      wash(ctx, badgeCx - 18, badgeCy - 18, 36, 36, {
         fill: equal ? COLORS.greenSoft : COLORS.redSoft,
-        radius: 13,
+        radius: 10,
         alpha: compareAlpha,
       });
       ctx.save();
@@ -1009,11 +1214,11 @@ function drawStage(ctx, rc, s) {
       ctx.strokeStyle = boxTone;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      roundRectPath(ctx, badgeCx - 22, badgeCy - 22, 44, 44, 13);
+      roundRectPath(ctx, badgeCx - 18, badgeCy - 18, 36, 36, 10);
       ctx.stroke();
       ctx.restore();
       text(ctx, equal ? '=' : '≠', badgeCx, badgeCy + 1, {
-        size: 28,
+        size: 22,
         weight: 700,
         family: 'mono',
         color: boxTone,
@@ -1033,7 +1238,7 @@ function drawStage(ctx, rc, s) {
       const x2 = textX0 + (start + count - 1) * textStep + textCell;
       const y = patY - 14;
       bracket(ctx, x1, x2, y, { color: COLORS.amber, tick: 8, dir: -1, width: 2.6, alpha: textAlpha });
-      text(ctx, `复用 ${count} 个字符`, (x1 + x2) / 2, y - 12, {
+      text(ctx, s.lang === 'en' ? `reuse ${count} chars` : `复用 ${count} 个字符`, (x1 + x2) / 2, y - 12, {
         size: 17,
         weight: 700,
         color: COLORS.amber,
@@ -1064,12 +1269,25 @@ function drawStage(ctx, rc, s) {
       fill,
       stroke,
       textColor: inkColor,
+      alpha: edgeFadeAt(x + patCell),
+    });
+  }
+
+  if (n > 0) {
+    text(ctx, 'pattern', patX - 20, patY + patCell / 2 + 1, {
+      size: 13,
+      weight: 500,
+      color: COLORS.inkFaint,
+      align: 'right',
+      baseline: 'middle',
+      alpha: Math.max(textAlpha, lpsAlpha),
+      letterSpacing: 0.4,
     });
   }
 
   if (n === 0) {
-    text(ctx, '（空模式串：无法匹配）', WIDTH / 2, patY + 40, {
-      size: 24,
+    text(ctx, s.lang === 'en' ? '(empty pattern: no match possible)' : '（空模式串：无法匹配）', WIDTH / 2, patY + 40, {
+      size: 18,
       weight: 500,
       color: COLORS.inkFaint,
       align: 'center',
@@ -1077,28 +1295,34 @@ function drawStage(ctx, rc, s) {
   }
 
   /* ---------------- i/j/k pointers ---------------- */
-  const jChipY = patBottom + 10;
+  const jChipY = patBottom + 12;
   const searchActive = mix > 0.5;
   if (searchActive && !s.isResult) {
     if (s.searchJ !== null && n > 0) {
       const position = Math.max(0, Math.min(n - 1, s.searchJ));
       const cx = patX + position * patStep + patCell / 2;
-      hairline(ctx, cx, patBottom, cx, jChipY, { color: COLORS.blue, width: 2 });
-      pointerChip(ctx, rc, cx, jChipY, s.searchJLabel, COLORS.blue, 1, SEED.badge + 12);
+      const fadeJ = edgeFadeAt(patX + position * patStep + patCell);
+      hairline(ctx, cx, patBottom, cx, jChipY, { color: COLORS.blue, width: 2, alpha: fadeJ });
+      markerDot(ctx, cx, patBottom + 2.6, COLORS.blue, fadeJ, 2.6);
+      pointerChip(ctx, cx, jChipY, s.searchJLabel, COLORS.blue, fadeJ);
     }
   } else if (s.i !== null && n > 0 && lpsAlpha > 0.02) {
     const position = Math.max(0, Math.min(n - 1, s.i));
     const cx = patX + position * patStep + patCell / 2;
-    hairline(ctx, cx, patBottom, cx, jChipY, { color: COLORS.blue, width: 2, alpha: lpsAlpha });
-    pointerChip(ctx, rc, cx, jChipY, s.lpsKLabel, COLORS.blue, lpsAlpha, SEED.badge + 12);
+    const fadeK = edgeFadeAt(patX + position * patStep + patCell);
+    hairline(ctx, cx, patBottom, cx, jChipY, { color: COLORS.blue, width: 2, alpha: lpsAlpha * fadeK });
+    markerDot(ctx, cx, patBottom + 2.6, COLORS.blue, lpsAlpha * fadeK, 2.6);
+    pointerChip(ctx, cx, jChipY, s.lpsKLabel, COLORS.blue, lpsAlpha * fadeK);
   }
 
-  const kChipY = jChipY + 34;
+  const kChipY = jChipY + 32;
   if (s.k !== null && lpsAlpha > 0.02 && n > 0) {
     const position = Math.max(0, Math.min(n - 1, s.k));
     const cx = patX + position * patStep + patCell / 2;
-    hairline(ctx, cx, patBottom, cx, kChipY, { color: COLORS.amber, width: 2, alpha: lpsAlpha });
-    pointerChip(ctx, rc, cx, kChipY, s.lpsLenLabel, COLORS.amber, lpsAlpha, SEED.badge + 13);
+    const fadeLen = edgeFadeAt(patX + position * patStep + patCell);
+    hairline(ctx, cx, patBottom, cx, kChipY, { color: COLORS.amber, width: 2, alpha: lpsAlpha * fadeLen });
+    markerDot(ctx, cx, patBottom + 2.6, COLORS.amber, lpsAlpha * fadeLen, 2.6);
+    pointerChip(ctx, cx, kChipY, s.lpsLenLabel, COLORS.amber, lpsAlpha * fadeLen);
   }
 
   /* ---------------- lps prefix length bracket ---------------- */
@@ -1113,8 +1337,8 @@ function drawStage(ctx, rc, s) {
       hairline(ctx, x2, y, x2, y + 9, { color: COLORS.amber, width: 2.4, alpha: lpsAlpha });
     }
     text(ctx, `len = ${Math.round(s.len)}`, bracketX1 - 12, y + 2, {
-      size: 18,
-      weight: 700,
+      size: 14,
+      weight: 600,
       family: 'mono',
       color: COLORS.amber,
       align: 'right',
@@ -1138,8 +1362,8 @@ function drawStage(ctx, rc, s) {
         width: 2.4,
       });
       text(ctx, `len = LPS[${Math.round(s.referencedLps)}] = ${targetK}`, (ax1 + ax2) / 2, patY - 62, {
-        size: 17,
-        weight: 700,
+        size: 14,
+        weight: 600,
         family: 'mono',
         color: COLORS.amber,
         align: 'center',
@@ -1162,9 +1386,9 @@ function drawStage(ctx, rc, s) {
         alpha: textAlpha,
       });
       hairline(ctx, fromX, y - 8, fromX, y + 8, { color: COLORS.amber, width: 2, alpha: textAlpha });
-      text(ctx, `shift ${Math.round(s.shift)} 格`, (fromX + toX) / 2, y + 20, {
-        size: 17,
-        weight: 700,
+      text(ctx, s.lang === 'en' ? `shift ${Math.round(s.shift)}` : `shift ${Math.round(s.shift)} 格`, (fromX + toX) / 2, y + 20, {
+        size: 14,
+        weight: 600,
         family: 'mono',
         color: COLORS.amber,
         align: 'center',
@@ -1178,23 +1402,41 @@ function drawFooter(ctx, s) {
   const y = L.footerY;
   if (s.result) {
     const color = s.result.tone === 'green' ? COLORS.green : COLORS.red;
-    text(ctx, s.result.label, WIDTH / 2, y, {
-      size: 26,
-      weight: 700,
+    text(ctx, s.lang === 'en' ? (s.result.labelEn || s.result.label) : s.result.label, WIDTH / 2, y, {
+      size: 20,
+      weight: 600,
       color,
       align: 'center',
+      letterSpacing: 0.2,
     });
     return;
   }
-  if (s.mix < 0.6) return;
-  const parts = [`比较 ${s.comparisons}`, `回退 ${s.fallbacks}`, `i 前进 ${s.textAdvances}`];
-  if (s.retained !== null && Math.round(s.retained) > 0) parts.push(`复用 ${Math.round(s.retained)}`);
-  if (s.shift !== null && Math.round(s.shift) > 0) parts.push(`平移 ${Math.round(s.shift)}`);
+  if (s.mix >= 0.5) return;
+  const parts = s.lang === 'en'
+    ? [`comparisons ${s.comparisons}`, `fallbacks ${s.fallbacks}`, `i advances ${s.textAdvances}`]
+    : [`比较 ${s.comparisons}`, `回退 ${s.fallbacks}`, `i 前进 ${s.textAdvances}`];
+  if (s.retained !== null && Math.round(s.retained) > 0) parts.push(s.lang === 'en' ? `reuse ${Math.round(s.retained)}` : `复用 ${Math.round(s.retained)}`);
+  if (s.shift !== null && Math.round(s.shift) > 0) parts.push(s.lang === 'en' ? `shift ${Math.round(s.shift)}` : `平移 ${Math.round(s.shift)}`);
   text(ctx, parts.join('   ·   '), WIDTH / 2, y, {
-    size: 21,
+    size: 16,
     weight: 500,
-    color: COLORS.inkSoft,
+    color: COLORS.inkFaint,
     align: 'center',
+    letterSpacing: 0.4,
+  });
+}
+
+function drawStatus(ctx, s) {
+  if (s.mix < 0.5) return;
+  const parts = s.lang === 'en'
+    ? [`text pointer i = ${Math.round(s.searchI ?? 0)} / ${s.text.length}`, `fallbacks ${s.fallbacks}`, `comparisons ${s.comparisons}`]
+    : [`文本指针 i = ${Math.round(s.searchI ?? 0)} / ${s.text.length}`, `回退 ${s.fallbacks}`, `比较 ${s.comparisons}`];
+  text(ctx, parts.join('   ·   '), WIDTH / 2, L.statusY, {
+    size: 13,
+    weight: 500,
+    color: COLORS.inkFaint,
+    align: 'center',
+    letterSpacing: 0.4,
   });
 }
 
@@ -1203,8 +1445,8 @@ function drawTable(ctx, s) {
   const t = L.table;
 
   if (!count) {
-    text(ctx, 'lps 尚未生成', L.margin, t.valueY, {
-      size: 20,
+    text(ctx, s.lang === 'en' ? 'lps not built yet' : 'lps 尚未生成', L.margin, t.valueY, {
+      size: 16,
       weight: 500,
       color: COLORS.inkFaint,
     });
@@ -1215,13 +1457,21 @@ function drawTable(ctx, s) {
   const cellW = Math.min(t.cell, step * 0.9);
   const x0 = gridStartX(count, step, cellW);
 
-  text(ctx, 'lps / next', x0 - 28, t.valueY + t.valueH / 2, {
-    size: 18,
-    weight: 600,
+  text(ctx, s.lang === 'en' ? 'Pattern prefix table · lps' : '模式串前缀表 · lps', WIDTH / 2, t.captionY, {
+    size: 13,
+    weight: 500,
+    color: COLORS.inkFaint,
+    align: 'center',
+    letterSpacing: 0.4,
+  });
+
+  text(ctx, 'lps / next', x0 - 20, t.valueY + t.valueH / 2, {
+    size: 13,
+    weight: 500,
     color: COLORS.inkFaint,
     align: 'right',
     baseline: 'middle',
-    letterSpacing: 1,
+    letterSpacing: 0.6,
   });
 
   for (let idx = 0; idx < count; idx += 1) {
@@ -1231,12 +1481,12 @@ function drawTable(ctx, s) {
     const isK = s.mix < 0.5 && s.k !== null && Math.round(s.k) === idx;
 
     cellRect(ctx, x, t.headY, cellW, t.headH, String(idx), {
-      fill: isWritten ? COLORS.greenSoft : COLORS.paperDeep,
-      stroke: COLORS.line,
-      textColor: isWritten ? COLORS.greenDeep : COLORS.inkSoft,
-      strokeWidth: 1.4,
-      weight: 600,
-      fontSize: Math.max(14, Math.min(22, cellW * 0.2)),
+      fill: isWritten ? COLORS.greenSoft : 'transparent',
+      stroke: 'transparent',
+      textColor: isWritten ? COLORS.green : COLORS.inkFaint,
+      strokeWidth: 0,
+      weight: 500,
+      fontSize: Math.max(12, Math.min(20, cellW * 0.18)),
     });
     const item = s.lps[idx];
     const alpha = item ? item.alpha : 0;
@@ -1262,15 +1512,15 @@ function drawTable(ctx, s) {
       fill,
       stroke,
       textColor: alpha < 0.5 ? COLORS.inkFaint : inkColor,
-      alpha: 0.35 + 0.65 * alpha,
-      strokeWidth: 1.8,
-      fontSize: Math.max(18, Math.min(34, cellW * 0.32)),
+      alpha: 0.3 + 0.7 * alpha,
+      strokeWidth: 1,
+      fontSize: Math.max(17, Math.min(30, cellW * 0.3)),
     });
   }
 }
 
 function drawEmptyState(ctx) {
-  drawBackdrop(ctx);
+  drawBackdrop(ctx, scene.background);
   text(ctx, '暂无时间轴数据', WIDTH / 2, HEIGHT / 2, {
     size: 34,
     weight: 600,
@@ -1284,7 +1534,7 @@ function drawEmptyState(ctx) {
  * Entry point
  * ------------------------------------------------------------------ */
 
-export function drawFrame(canvas, timeline, frame) {
+export function drawFrame(canvas, timeline, frame, options = {}) {
   if (!canvas || typeof canvas.getContext !== 'function') return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -1300,12 +1550,14 @@ export function drawFrame(canvas, timeline, frame) {
     drawEmptyState(ctx);
     return;
   }
+  scene.lang = options.lang === 'en' ? 'en' : 'zh';
+  scene.background = options.background || 'white';
 
-  const rc = rough.canvas(canvas);
-  drawBackdrop(ctx);
+    drawBackdrop(ctx, scene.background);
   drawTopBar(ctx, scene);
   drawMessage(ctx, scene);
-  drawStage(ctx, rc, scene);
+  drawStage(ctx, scene);
+  drawStatus(ctx, scene);
   drawTable(ctx, scene);
   drawFooter(ctx, scene);
 }

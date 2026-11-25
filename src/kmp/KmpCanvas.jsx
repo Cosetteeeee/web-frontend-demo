@@ -12,15 +12,17 @@ import { drawFrame } from './draw.js';
  * timeline snapshot: no DOM/CSS animation and no React keys are involved, so
  * scrubbing and pausing are deterministic.
  */
-export default function KmpCanvas({ timeline }) {
+export default function KmpCanvas({ timeline, lang, background }) {
   const frame = useCurrentFrame();
   const canvasRef = useRef(null);
   const frameRef = useRef(frame);
   const timelineRef = useRef(timeline);
+  const optionsRef = useRef({ lang, background });
   const sizeRef = useRef({ width: 0, height: 0 });
 
   frameRef.current = frame;
   timelineRef.current = timeline;
+  optionsRef.current = { lang, background };
 
   const paintRef = useRef(null);
   if (!paintRef.current) {
@@ -42,13 +44,13 @@ export default function KmpCanvas({ timeline }) {
       if (canvas.width !== bitmapWidth) canvas.width = bitmapWidth;
       if (canvas.height !== bitmapHeight) canvas.height = bitmapHeight;
 
-      drawFrame(canvas, timelineRef.current, frameRef.current);
+      drawFrame(canvas, timelineRef.current, frameRef.current, optionsRef.current);
     };
   }
 
   useLayoutEffect(() => {
     paintRef.current();
-  }, [frame, timeline]);
+  }, [frame, timeline, lang, background]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

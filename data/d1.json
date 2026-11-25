@@ -12,79 +12,209 @@
       "id": "repeatedPrefix",
       "label": "重复前缀",
       "description": "重复边界触发多次回退，而文本指针始终向前。",
-      "config": { "text": "AAAAAAAAAB", "pattern": "AAAAB", "mode": "correct" }
+      "config": {
+        "text": "AAAAAAAAAB",
+        "pattern": "AAAAB",
+        "mode": "correct"
+      },
+      "labelEn": "Repeated prefix",
+      "descriptionEn": "A pattern with a long border, so fallbacks reuse several characters."
     },
     {
       "id": "noMatch",
       "label": "无匹配",
       "description": "重叠密集的搜索耗尽文本，如实返回 -1。",
-      "config": { "text": "ABABABAB", "pattern": "ABABAC", "mode": "correct" }
+      "config": {
+        "text": "ABABABAB",
+        "pattern": "ABABAC",
+        "mode": "correct"
+      },
+      "labelEn": "No match",
+      "descriptionEn": "The pattern never occurs; the scan ends with -1."
     },
     {
       "id": "patternLonger",
       "label": "模式串更长",
       "description": "模式串先取得部分进展，但更短的文本先耗尽。",
-      "config": { "text": "ABA", "pattern": "ABABACA", "mode": "correct" }
+      "config": {
+        "text": "ABA",
+        "pattern": "ABABACA",
+        "mode": "correct"
+      },
+      "labelEn": "Longer pattern",
+      "descriptionEn": "The pattern is longer than the text, so no full match is possible."
     }
   ],
   "sidebar": {
     "tagline": "从前缀边界到线性匹配",
     "stages": [
-      { "id": "lps", "label": "构造 LPS 表", "description": "找到最长相等真前后缀" },
-      { "id": "search", "label": "匹配与回退", "description": "复用边界，文本指针不回退" }
+      {
+        "id": "lps",
+        "label": "构造 LPS 表",
+        "description": "找到最长相等真前后缀",
+        "order": 1,
+        "labelEn": "Build the LPS table",
+        "descriptionEn": "Find the longest proper prefix that is also a suffix"
+      },
+      {
+        "id": "search",
+        "label": "匹配与回退",
+        "description": "复用边界，文本指针不回退",
+        "order": 3,
+        "labelEn": "Search and fallback",
+        "descriptionEn": "Reuse borders; the text pointer never moves back"
+      }
     ],
     "concepts": [
-      { "title": "为什么需要 KMP", "section": 0 },
-      { "title": "理解 LPS", "section": 1 },
-      { "title": "失配后如何回退", "section": 3 },
-      { "title": "正确与错误实现", "section": 4 }
-    ]
+      {
+        "title": "为什么需要 KMP",
+        "section": 0
+      },
+      {
+        "title": "理解 LPS",
+        "section": 2
+      },
+      {
+        "title": "失配后如何回退",
+        "section": 3
+      },
+      {
+        "title": "正确与错误实现",
+        "section": 5
+      }
+    ],
+    "path": [
+      {
+        "id": "align",
+        "label": "对齐实验",
+        "description": "拖动字符条，选出最长相等真前后缀",
+        "view": "align",
+        "order": 2,
+        "labelEn": "Alignment lab",
+        "descriptionEn": "Drag two strips to find the longest proper border"
+      }
+    ],
+    "conceptsEn": [
+      "Why KMP is needed",
+      "Understanding LPS",
+      "How fallback works",
+      "Correct vs buggy variant"
+    ],
+    "taglineEn": "From prefix borders to linear matching"
   },
   "explanation": [
     {
       "title": "为什么需要 KMP",
+      "titleEn": "Why KMP is needed",
       "paragraphs": [
-        "朴素匹配在失配后可能同时回退文本与模式串指针。KMP 先分析模式串自身的重复结构，失配时保留已知相等的前缀，因此文本指针 i 始终不会倒退。",
-        "预处理模式串需要 O(m)，搜索需要 O(n)，总体时间复杂度为 O(n + m)，辅助空间为 O(m)。"
-      ]
-    },
-    {
-      "title": "LPS：最长相等真前后缀",
-      "paragraphs": [
-        "LPS 是 longest proper prefix which is also a suffix 的缩写。真前缀不能覆盖整个字符串。例如 ABABA 的最长相等真前后缀是 ABA，所以对应长度为 3。",
-        "LPS 值表示失配后仍能保留的匹配长度，不是模式串应该移动的格数。若 j 从 5 回退到 3，则保留 3 个字符，模式条带移动 5 - 3 = 2 格。"
+        "朴素匹配在失配后会把模式串整体右移一格，并让文本指针回到本次匹配起点之后重新比较；最坏情况下每个起点都要比较 m 次，总时间是 `O(n·m)`。",
+        "KMP 换个思路：先把模式串自身的重复结构算出来（LPS 表），失配时只回退模式串指针 `j`，文本指针 `i` 保持不动。每个文本字符最多被看常数次，总时间降到 `O(n + m)`，代价是一张 `O(m)` 的表。"
       ],
-      "code": "pattern = A B A B A C A\nlps     = 0 0 1 2 3 0 1"
-    },
-    {
-      "title": "构造 LPS 表",
-      "paragraphs": [
-        "k 是当前要写入的位置，len 是正在尝试的边界长度。字符相等时扩展边界并写入 lps[k]；失配且 len > 0 时，令 len = lps[len - 1]，保持 k 不变后重试。",
-        "同一个字符可能经历多次边界回退。由于 len 的总下降量不会超过此前的增长量，整个建表过程仍然是线性的。"
+      "paragraphsEn": [
+        "Naive matching shifts the pattern one cell right after a mismatch and moves the text pointer back to re-compare from the next start; in the worst case every start costs m comparisons, so the total is `O(n·m)`.",
+        "KMP starts by analysing the pattern's own repetition (the LPS table). After a mismatch it only pulls the pattern pointer `j` back and keeps the text pointer `i` in place. Each text character is inspected a constant number of times, so the total drops to `O(n + m)` at the cost of an `O(m)` table."
       ]
     },
     {
-      "title": "搜索时如何使用边界",
+      "title": "何时使用 KMP",
+      "titleEn": "When to use KMP",
       "paragraphs": [
-        "字符相等时，i 与 j 同时前进。失配且 j > 0 时，令 j = lps[j - 1]，保持 i 不动；失配且 j = 0 时，只前进 i。",
-        "文本指针不倒退不等于每个文本字符只比较一次。同一个文本字符可能先后与多个模式位置比较，但总比较次数仍受线性界限约束。"
+        "文本很长、模式串较短，而且要在同一份文本上反复查找（日志、协议报文、基因序列）时，KMP 的预处理会被摊薄，优势明显。",
+        "如果只查一次、文本又很短，朴素匹配的常数更小，`indexOf` 一类内置实现通常已经够快；KMP 的价值在于最坏情况仍保持线性，不会出现回溯爆炸。"
+      ],
+      "paragraphsEn": [
+        "When the text is long, the pattern is short, and the same text is searched repeatedly (logs, protocol payloads, DNA), the preprocessing cost is amortised and KMP clearly wins.",
+        "For a single search over a short text, naive matching has a smaller constant and built-ins such as `indexOf` are usually fast enough; the point of KMP is that the worst case stays linear and never backtracks explosively."
+      ]
+    },
+    {
+      "title": "KMP 如何工作",
+      "titleEn": "How KMP works",
+      "paragraphs": [
+        "LPS 是 longest proper prefix which is also a suffix，即“最长相等真前后缀”。真前缀不能等于整个字符串：`ABABA` 的最长相等真前后缀是 `ABA`，长度为 3。",
+        "模式串每个位置都有一个 LPS 值。`k` 是当前要写入的位置，`len` 是正在尝试的边界长度：`pattern[k] == pattern[len]` 时边界加一并写入；失配且 `len > 0` 时令 `len = lps[len - 1]`，保持 `k` 不变后再比较。",
+        "搜索时 `i` 指向文本、`j` 指向模式串：相等则同时前进；失配且 `j > 0` 时令 `j = lps[j - 1]`、`i` 不动；失配且 `j = 0` 时只前进 `i`。"
+      ],
+      "paragraphsEn": [
+        "LPS stands for longest proper prefix which is also a suffix. A proper prefix cannot cover the whole string: the longest proper border of `ABABA` is `ABA`, length 3.",
+        "Each pattern position has an LPS value. `k` is the cell being written and `len` is the candidate border length: when `pattern[k] == pattern[len]` the border grows and is written; on a mismatch with `len > 0`, set `len = lps[len - 1]` and compare again with `k` unchanged.",
+        "During the search `i` points into the text and `j` into the pattern: on equality both advance; on a mismatch with `j > 0` set `j = lps[j - 1]` and keep `i`; with `j = 0` only `i` advances."
+      ]
+    },
+    {
+      "title": "保留 3 个字符，移动 2 格",
+      "titleEn": "Keep 3 characters, shift 2 cells",
+      "paragraphs": [
+        "`j = lps[j - 1]` 里的 LPS 值表示“仍然可以保留的匹配长度”，不是“模式串移动的格数”。`j` 从 5 降到 3，表示保留 3 个字符，模式串实际右移 `5 - 3 = 2` 格。",
+        "这也是 KMP 与朴素匹配的分水岭：朴素匹配把起点右移一格、丢弃全部已匹配信息；KMP 只丢掉“不可能再对齐”的那部分。"
+      ],
+      "paragraphsEn": [
+        "The LPS value used by `j = lps[j - 1]` is how many matched characters survive — not how far the pattern slides. If `j` falls from 5 to 3, three characters are kept and the pattern moves `5 - 3 = 2` cells.",
+        "That is the divide between KMP and naive matching: naive shifts one cell and throws away everything it had matched; KMP only discards the part that can no longer align."
+      ]
+    },
+    {
+      "title": "KMP 逐步演示",
+      "titleEn": "Step-by-step walkthrough",
+      "paragraphs": [
+        "默认文本 `ABABABACA`，模式 `ABABACA`。"
+      ],
+      "paragraphsEn": [
+        "Default text `ABABABACA`, pattern `ABABACA`."
+      ],
+      "steps": [
+        "`lps[0] = 0`：单字符 `A` 没有非空的真前后缀。",
+        "索引 1 的 `B` 与 `pattern[0] = A` 不同，也没有更短边界，所以 `lps[1] = 0`。",
+        "索引 2 的 `A` 与 `pattern[0]` 相同 → `lps[2] = 1`；索引 3 的 `B` 与 `pattern[1]` 相同 → `lps[3] = 2`；索引 4 的 `A` 与 `pattern[2]` 相同 → `lps[4] = 3`。",
+        "索引 5 的 `C` 与 `pattern[3] = B` 不同，`len` 从 3 降到 `lps[2] = 1`；再比 `C` 与 `pattern[1] = B` 仍不同，降到 `lps[0] = 0`，依然不同 → `lps[5] = 0`。",
+        "索引 6 的 `A` 与 `pattern[0] = A` 相同 → `lps[6] = 1`。完整结果 `lps = [0, 0, 1, 2, 3, 0, 1]`。",
+        "搜索从 `i = 0, j = 0` 开始，前五个字符 `ABABA` 相等，走到 `i = 5, j = 5`。",
+        "`text[5] = B` 与 `pattern[5] = C` 失配，读取 `lps[4] = 3`：`j` 降为 3、`i` 保持 5，模式串右移 2 格。",
+        "继续比较 `text[5]` 与 `pattern[3]`、`text[6]` 与 `pattern[4]`、`text[7]` 与 `pattern[5]`、`text[8]` 与 `pattern[6]`，全部相等后 `i = 9, j = 7`，匹配起点 `i - j = 2`。"
+      ],
+      "stepsEn": [
+        "`lps[0] = 0`: the single character `A` has no non-empty proper border.",
+        "Index 1 holds `B`, different from `pattern[0] = A`, and there is no shorter border, so `lps[1] = 0`.",
+        "Index 2 `A` equals `pattern[0]` → `lps[2] = 1`; index 3 `B` equals `pattern[1]` → `lps[3] = 2`; index 4 `A` equals `pattern[2]` → `lps[4] = 3`.",
+        "Index 5 `C` differs from `pattern[3] = B`, so `len` drops from 3 to `lps[2] = 1`; comparing `C` with `pattern[1] = B` still differs, then `lps[0] = 0` differs too → `lps[5] = 0`.",
+        "Index 6 `A` equals `pattern[0] = A` → `lps[6] = 1`. The final table is `lps = [0, 0, 1, 2, 3, 0, 1]`.",
+        "The search starts at `i = 0, j = 0`; the first five characters `ABABA` match, reaching `i = 5, j = 5`.",
+        "`text[5] = B` mismatches `pattern[5] = C`; reading `lps[4] = 3` makes `j = 3` while `i` stays 5, so the pattern shifts 2 cells.",
+        "Compare `text[5]` with `pattern[3]`, `text[6]` with `pattern[4]`, `text[7]` with `pattern[5]`, `text[8]` with `pattern[6]`; all match, ending at `i = 9, j = 7` with start `i - j = 2`."
       ]
     },
     {
       "title": "错误变体：回退后又前进 i",
+      "titleEn": "Buggy variant: advancing i after the fallback",
       "paragraphs": [
-        "advance i (bug) 在 j = lps[j - 1] 后额外执行 i += 1。这样跳过了本应重新比较的文本字符，可能直接漏掉真实匹配。",
-        "默认文本 ABABABACA 与模式 ABABACA 的真实匹配起点是 2。错误实现跳过了索引 5 的重试，最终返回 -1。"
+        "`advance i (bug)` 在 `j = lps[j - 1]` 之后又执行了 `i += 1`。这跳过了本应重新比较的文本字符，真实匹配可能被直接漏掉。",
+        "用默认输入验证：正确版本从下标 2 开始匹配；错误版本在 `i = 5` 回退时把 `i` 推到 6，跳过了 `text[5]` 的重试，最终返回 `-1`。"
+      ],
+      "paragraphsEn": [
+        "`advance i (bug)` runs `i += 1` right after `j = lps[j - 1]`. It skips a text character that should be compared again, so a real match can be missed outright.",
+        "With the default input: the correct variant matches at index 2, while the buggy one pushes `i` from 5 to 6 during the fallback, skips the retry at `text[5]` and finally returns `-1`."
       ]
     },
     {
       "title": "边界情况",
+      "titleEn": "Edge cases",
       "bullets": [
-        "空文本与非空模式：构造 LPS 后进入搜索，最终返回 -1。",
-        "单字符模式：LPS 为 [0]，搜索等价于查找该字符。",
-        "重复字符模式 AAAA：LPS 为 [0, 1, 2, 3]，可能连续回退。",
-        "本演示拒绝空模式串，因为不同语言与库对空模式返回值的约定并不一致。"
+        "空文本 + 非空模式：构造 LPS 后进入搜索，返回 `-1`。",
+        "模式串比文本长：部分字符可能对齐，但文本耗尽后仍返回 `-1`。",
+        "单字符模式：LPS 为 `[0]`，搜索等价于查找该字符。",
+        "重复字符 `AAAA`：LPS 为 `[0, 1, 2, 3]`，失配时可能连续回退多次。",
+        "空模式串：本演示不接受，因为不同语言与库对返回值的约定并不一致。"
+      ],
+      "bulletsEn": [
+        "Empty text with a non-empty pattern: build LPS, run the search, return `-1`.",
+        "Pattern longer than the text: some characters may align, but the text runs out and the result is `-1`.",
+        "Single-character pattern: LPS is `[0]`; searching is equivalent to looking for that character.",
+        "Repeated characters `AAAA`: LPS is `[0, 1, 2, 3]`, and a mismatch can fall back several times in a row.",
+        "Empty pattern: rejected here because languages and libraries disagree on what it should return."
       ]
     }
-  ]
+  ],
+  "titleEn": "KMP String Matching",
+  "subtitleEn": "After a mismatch, reuse the border where the pattern prefix meets its suffix — never rescan the text, so matching finishes in O(n + m).",
+  "descriptionEn": "Edit the input and step through LPS construction, search states, code and logs; switch to the intentionally buggy variant to see why a real match can be missed."
 }

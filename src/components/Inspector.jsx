@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Splitter from './Splitter.jsx';
+import { usePrefs } from '../prefs.js';
+import { translate } from '../i18n.js';
 
 /**
  * 右侧三块卡片的纵向伸缩。
@@ -31,6 +33,9 @@ function loadRatios() {
 }
 
 export default function Inspector({ code, config, logs }) {
+  const prefs = usePrefs();
+  const t = (text) => translate(text, prefs.lang);
+  const showLogs = prefs.showLogs;
   const ref = useRef(null);
   const availableRef = useRef(0);
   const snapshotRef = useRef(null);
@@ -44,13 +49,13 @@ export default function Inspector({ code, config, logs }) {
     const measure = () => {
       const style = getComputedStyle(element);
       const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-      availableRef.current = Math.max(0, element.clientHeight - padding - HANDLE * 2);
+      availableRef.current = Math.max(0, element.clientHeight - padding - HANDLE * (showLogs ? 2 : 1));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [showLogs]);
 
   const beginDrag = () => { snapshotRef.current = ratiosRef.current; };
 
@@ -81,15 +86,21 @@ export default function Inspector({ code, config, logs }) {
   return (
     <aside
       className="inspector"
-      aria-label="代码、输入和日志"
+      aria-label={showLogs ? t('代码、输入和日志') : t('代码和输入')}
       ref={ref}
-      style={{ gridTemplateRows: `${ratios[0]}fr ${HANDLE}px ${ratios[1]}fr ${HANDLE}px ${ratios[2]}fr` }}
+      style={showLogs
+        ? { gridTemplateRows: `${ratios[0]}fr ${HANDLE}px ${ratios[1]}fr ${HANDLE}px ${ratios[2]}fr` }
+        : { gridTemplateRows: `${ratios[0] / (ratios[0] + ratios[1])}fr ${HANDLE}px ${ratios[1] / (ratios[0] + ratios[1])}fr` }}
     >
       {code}
-      <Splitter label="调整代码与输入的高度" onStart={beginDrag} onDrag={drag(0)} onEnd={endDrag} />
+      <Splitter label={t('调整代码与输入的高度')} onStart={beginDrag} onDrag={drag(0)} onEnd={endDrag} />
       {config}
-      <Splitter label="调整输入与日志的高度" onStart={beginDrag} onDrag={drag(1)} onEnd={endDrag} />
-      {logs}
+      {showLogs && (
+        <>
+          <Splitter label={t('调整输入与日志的高度')} onStart={beginDrag} onDrag={drag(1)} onEnd={endDrag} />
+          {logs}
+        </>
+      )}
     </aside>
   );
 }

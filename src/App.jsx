@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Player } from '@remotion/player';
-import { Binary, BookOpen, Bookmark, Check, Home, Keyboard, PanelLeft, ScrollText, Share2, Trash2 } from 'lucide-react';
+import { AlignHorizontalDistributeCenter, Binary, BookOpen, Bookmark, Check, Home, PanelLeft, ScrollText, Settings, Share2, Trash2 } from 'lucide-react';
 import KmpCanvas from './kmp/KmpCanvas.jsx';
+import { zhMessage } from './kmp/draw.js';
 import { buildTimeline, getStepBoundary, locateFrame } from './kmp/engine.js';
 import { buildQuiz, generateOverlapCase } from './kmp/quiz.js';
 import CodePanel from './components/CodePanel.jsx';
@@ -10,12 +11,17 @@ import PlayerControls from './components/PlayerControls.jsx';
 import QuizPanel from './components/QuizPanel.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import Explanation from './components/Explanation.jsx';
+import AlignmentLab from './components/AlignmentLab.jsx';
+import { SHOW_ALIGN_LAB } from './config/features.js';
+import SettingsPage from './components/SettingsPage.jsx';
+import { usePrefs } from './prefs.js';
+import { translate } from './i18n.js';
+import InkOutline from './components/InkOutline.jsx';
 import InkCard from './components/InkCard.jsx';
 import InkRule from './components/InkRule.jsx';
-import InkOutline from './components/InkOutline.jsx';
 import Inspector from './components/Inspector.jsx';
 import Splitter from './components/Splitter.jsx';
-import lessonDataUrl from '../data/d1.json?url';
+import lessonData from '../data/d1.json';
 
 const STORAGE = {
   config: 'kmp:config',
@@ -32,7 +38,7 @@ const STORAGE = {
  */
 const INSPECTOR_MIN_PX = 300;
 const INSPECTOR_MAX_RATIO = 0.38;
-const INSPECTOR_DEFAULT_RATIO = 0.27;
+const INSPECTOR_DEFAULT_RATIO = 0.235;
 
 function clampInspectorRatio(ratio, viewportWidth) {
   const low = Math.min(INSPECTOR_MIN_PX / viewportWidth, INSPECTOR_MAX_RATIO);
@@ -58,24 +64,24 @@ function storedConfig(fallback) {
   return { ...fallback };
 }
 
-function LogPanel({ logs, onClear }) {
+function LogPanel({ logs, onClear, t, en }) {
   const scrollRef = useRef(null);
   useEffect(() => {
     const element = scrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [logs]);
   return (
-    <InkCard className="logs-panel" aria-label="运行日志" seed={89}>
+    <InkCard className="logs-panel" aria-label={t('运行日志')} seed={89}>
       <header className="panel-header">
-        <div className="panel-title"><ScrollText size={16} />日志</div>
-        <button className="icon-button" type="button" aria-label="清空日志" onClick={onClear}><Trash2 size={15} /></button>
+        <div className="panel-title"><ScrollText size={16} />{t('日志')}</div>
+        <button className="icon-button" type="button" aria-label={t('清空日志')} onClick={onClear}><Trash2 size={15} /></button>
       </header>
       <InkRule seed={67} />
       <div className={`logs-scroll ${logs.length === 0 ? 'is-empty' : ''}`} ref={scrollRef}>
         {logs.length === 0 ? (
           <div className="logs-empty">
             <ScrollText size={26} strokeWidth={1.5} aria-hidden="true" />
-            <p>点击播放查看执行日志</p>
+            <p>{t('点击播放查看执行日志')}</p>
           </div>
         ) : (
           <ol>
@@ -85,7 +91,7 @@ function LogPanel({ logs, onClear }) {
                 <li key={`${log.step}-${log.phase}`} className={latest ? 'is-latest' : undefined}>
                   <span className="log-index">{index + 1}</span>
                   <span className="log-dot" aria-hidden="true" />
-                  <p>{log.label}</p>
+                  <p>{en ? (log.en || log.zh || log.label) : (log.zh || log.en || log.label)}</p>
                 </li>
               );
             })}
@@ -97,9 +103,10 @@ function LogPanel({ logs, onClear }) {
 }
 
 export default function App() {
-  const [lesson, setLesson] = useState(null);
-  const [loadError, setLoadError] = useState('');
-  const [config, setConfig] = useState(null);
+  const prefs = usePrefs();
+  const t = (text) => translate(text, prefs.lang);
+  const lesson = lessonData;
+  const [config, setConfig] = useState(() => storedConfig(lessonData.defaultConfig));
   const [frame, setFrame] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(() => Number(localStorage.getItem(STORAGE.rate)) || 1);
@@ -112,6 +119,7 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [quiz, setQuiz] = useState(null);
   const [inspectorRatio, setInspectorRatio] = useState(storedInspectorRatio);
+  const [resizing, setResizing] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const ratioStartRef = useRef(inspectorRatio);
   const ratioRef = useRef(inspectorRatio);
@@ -121,20 +129,7 @@ export default function App() {
   const quizOriginRef = useRef(null);
   const logTimelineRef = useRef(null);
 
-  const loadLesson = useCallback(async () => {
-    setLoadError('');
-    try {
-      const response = await fetch(lessonDataUrl);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = await response.json();
-      setLesson(data);
-      setConfig((current) => current ?? storedConfig(data.defaultConfig));
-    } catch (error) {
-      setLoadError(`课程数据加载失败：${error.message}`);
-    }
-  }, []);
 
-  useEffect(() => { loadLesson(); }, [loadLesson]);
 
   const timeline = useMemo(() => config ? buildTimeline(config) : null, [config]);
   const current = timeline ? locateFrame(timeline, Math.min(frame, timeline.totalFrames - 1)) : null;
@@ -164,6 +159,13 @@ export default function App() {
     };
   }, [timeline]);
 
+  /* 离开可视化视图就暂停：Player 会被卸载，否则状态会停在「正在播放」。 */
+  useEffect(() => {
+    if (view === 'visual') return;
+    playerRef.current?.pause();
+    setIsPlaying(false);
+  }, [view]);
+
   useEffect(() => {
     if (!timeline) return;
     playerRef.current?.pause();
@@ -176,13 +178,23 @@ export default function App() {
     if (!timeline || !currentStep) return;
     if (logTimelineRef.current !== timeline) {
       logTimelineRef.current = timeline;
-      setLogs([{ step: stepIndex, phase: currentStep.op, label: currentStep.message }]);
+      setLogs([{
+        step: stepIndex,
+        phase: currentStep.op,
+        zh: zhMessage(currentStep, timeline.config.text, timeline.config.pattern) || currentStep.message,
+        en: currentStep.message,
+      }]);
       return;
     }
     setLogs((previous) => {
       const retained = previous.filter((log) => log.step <= stepIndex);
       if (retained.some((log) => log.step === stepIndex)) return retained;
-      return [...retained, { step: stepIndex, phase: currentStep.op, label: currentStep.message }].slice(-500);
+      return [...retained, {
+        step: stepIndex,
+        phase: currentStep.op,
+        zh: zhMessage(currentStep, timeline.config.text, timeline.config.pattern) || currentStep.message,
+        en: currentStep.message,
+      }].slice(-500);
     });
   }, [timeline, stepIndex, currentStep]);
 
@@ -203,6 +215,9 @@ export default function App() {
   }, []);
 
   const seek = useCallback((nextFrame) => {
+    /* 任何手动定位都先暂停：拖动进度条时动画停下，松手后保持暂停 */
+    playerRef.current?.pause();
+    setIsPlaying(false);
     const bounded = Math.max(0, Math.min(timeline.totalFrames - 1, Math.round(nextFrame)));
     playerRef.current?.seekTo(bounded);
     setFrame(bounded);
@@ -223,7 +238,9 @@ export default function App() {
   const togglePlay = useCallback(() => {
     const player = playerRef.current;
     if (!player) return;
-    if (isPlaying) {
+    // 以播放器实例的真实状态为准：切换视图后 Player 会重新挂载，
+    // 只依赖 React state 会出现「按钮显示暂停但点了没反应」。
+    if (player.isPlaying() || isPlaying) {
       pause();
       return;
     }
@@ -243,18 +260,43 @@ export default function App() {
 
   useEffect(() => {
     if (!timeline || !currentStep) return undefined;
+    const RATES = [0.25, 0.5, 1, 1.5, 2];
+    const shiftRate = (direction) => {
+      setPlaybackRate((prev) => {
+        const index = Math.max(0, Math.min(RATES.length - 1, RATES.indexOf(prev)));
+        return RATES[Math.max(0, Math.min(RATES.length - 1, index + direction))];
+      });
+    };
+
     const onKeyDown = (event) => {
-      if (event.target.closest('input, textarea, select, button, [contenteditable="true"]')) return;
+      const el = event.target;
+      const tag = el && el.tagName ? el.tagName : '';
+      const typing = el && el.isContentEditable
+        || tag === 'TEXTAREA'
+        || tag === 'SELECT'
+        || (tag === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'submit'].includes(el.type));
+      if (typing) return;
+      const key = event.key.toLowerCase();
+
+      /* 视图与侧栏：任何页面都能用 */
+      if (event.ctrlKey && key === 'b') { event.preventDefault(); setSidebarOpen((value) => !value); return; }
+      if (key === 'v') { event.preventDefault(); setView('visual'); return; }
+      if (key === 'e') { event.preventDefault(); setView('explain'); setExplanationSection(null); return; }
+      if (view !== 'visual') return;
+
+      /* 播放与步进：只在可视化视图 */
       if (event.code === 'Space') { event.preventDefault(); togglePlay(); }
       else if (event.key === 'ArrowRight') { event.preventDefault(); step(1); }
       else if (event.key === 'ArrowLeft') { event.preventDefault(); step(-1); }
-      else if (event.key.toLowerCase() === 'r') reset();
+      else if (key === 'r') reset();
       else if (event.key === ']') jumpPhase(1);
       else if (event.key === '[') jumpPhase(-1);
+      else if (event.key === '=' || event.key === '+') { event.preventDefault(); shiftRate(1); }
+      else if (event.key === '-' || event.key === '_') { event.preventDefault(); shiftRate(-1); }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [jumpPhase, reset, step, togglePlay]);
+  }, [jumpPhase, reset, step, togglePlay, view, setPlaybackRate]);
 
   useEffect(() => {
     const onResize = () => {
@@ -306,63 +348,71 @@ export default function App() {
   }, [pause]);
 
   // 右栏拖宽到接近上限时，播放控制行按比例逐级省略，最多到「只保留计时起点」。
-  if (loadError) {
-    return <main className="loading-screen"><h1>无法加载课程</h1><p>{loadError}</p><button className="primary-button" onClick={loadLesson}>重试</button></main>;
-  }
   if (!lesson || !config || !timeline || !currentStep) {
-    return <main className="loading-screen"><div className="loading-mark">K</div><p>正在准备 KMP 可视化…</p></main>;
+    return <main className="loading-screen"><div className="loading-mark">K</div><p>{t('正在准备 KMP 可视化…')}</p></main>;
   }
 
   return (
     <div className="app-shell">
       <aside className="app-rail" aria-label="学习工具">
-        <button className={`rail-link ${view === 'visual' ? 'is-active' : ''}`} type="button" aria-label="首页" title="首页" onClick={() => setView('visual')}><Home size={20} /></button>
+        <button className="rail-link" type="button" aria-label={t('首页')} title={t('首页')}><Home size={20} /></button>
         <div className="rail-group">
-          <button className={`rail-link ${view === 'visual' ? 'is-active' : ''}`} type="button" aria-label="算法" title="算法" onClick={() => setView('visual')}><Binary size={20} /></button>
-          <button className={`rail-link ${view === 'explain' ? 'is-active' : ''}`} type="button" aria-label="讲解" title="讲解" onClick={() => showConcept(null)}><BookOpen size={20} /></button>
+          <button className={`rail-link ${view === 'visual' ? 'is-active' : ''}`} type="button" aria-label={t('算法')} title={t('算法')} onClick={() => setView('visual')}><Binary size={20} /></button>
+          {SHOW_ALIGN_LAB && (
+            <button className={`rail-link ${view === 'align' ? 'is-active' : ''}`} type="button" aria-label="对齐实验" title="对齐实验" onClick={() => setView('align')}><AlignHorizontalDistributeCenter size={20} /></button>
+          )}
+          <button className={`rail-link ${view === 'explain' ? 'is-active' : ''}`} type="button" aria-label={t('讲解')} title={t('讲解')} onClick={() => showConcept(null)}><BookOpen size={20} /></button>
         </div>
         <div className="rail-spacer" />
-        <button className="rail-link" type="button" aria-label="键盘快捷键" title="键盘快捷键" onClick={() => setToast('空格：播放/暂停 · ←/→：步进 · R：重置 · [/]：阶段')}><Keyboard size={19} /></button>
+        <button className={`rail-link ${view === 'settings' ? 'is-active' : ''}`} type="button" aria-label={t('设置')} title={t('设置')} onClick={() => setView('settings')}><Settings size={19} /></button>
       </aside>
 
       <div className="app-workspace">
+        {view === 'settings' ? (
+          <header className="topbar topbar--settings">
+            <span className="settings-topbar-title">{t('设置')}</span>
+          </header>
+        ) : (
         <header className="topbar">
-          <div className="topbar-left">
-            <button className="icon-button" type="button" aria-label="切换侧边栏" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((value) => !value)}><PanelLeft size={17} /></button>
-            <span className="header-separator" />
-            <nav className="breadcrumb" aria-label="面包屑"><span>算法</span><span>/</span><strong>字符串算法</strong></nav>
-          </div>
-          <div className="view-tabs" role="tablist" aria-label="课程视图">
-            <button type="button" role="tab" aria-selected={view === 'visual'} onClick={() => setView('visual')}>{view === 'visual' && <InkOutline radius={7} seed={5} />}<Binary size={14} />可视化</button>
-            <button type="button" role="tab" aria-selected={view === 'explain'} onClick={() => showConcept(null)}>{view === 'explain' && <InkOutline radius={7} seed={9} />}<BookOpen size={14} />讲解</button>
-          </div>
-          <div className="header-actions">
-            <button className={`icon-button ${bookmarked ? 'is-bookmarked' : ''}`} type="button" aria-label="收藏" aria-pressed={bookmarked} onClick={() => {
-              const next = !bookmarked;
-              setBookmarked(next);
-              localStorage.setItem(STORAGE.bookmark, String(next));
-              setToast(next ? '已收藏本课' : '已取消收藏');
-            }}>{bookmarked ? <Check size={16} /> : <Bookmark size={16} />}</button>
-            <button className="icon-button" type="button" aria-label="分享" onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(window.location.href);
-                setToast('链接已复制');
-              } catch { setToast('复制失败，请使用浏览器地址栏复制链接'); }
-            }}><Share2 size={16} /></button>
-          </div>
-        </header>
+            <div className="topbar-left">
+              <button className="icon-button" type="button" aria-label={t('切换侧边栏')} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((value) => !value)}><PanelLeft size={17} /></button>
+              <span className="header-separator" />
+              <nav className="breadcrumb" aria-label={t('面包屑')}><span>{t('算法')}</span><span>/</span><strong>{t('字符串算法')}</strong></nav>
+            </div>
+            <div className="view-tabs" role="tablist" aria-label="课程视图">
+              <button type="button" role="tab" aria-selected={view === 'visual'} onClick={() => setView('visual')}>{view === 'visual' && <InkOutline radius={7} seed={5} />}<Binary size={14} />{t('可视化')}</button>
+              {SHOW_ALIGN_LAB && (
+                <button type="button" role="tab" aria-selected={view === 'align'} onClick={() => setView('align')}>{view === 'align' && <InkOutline radius={7} seed={11} />}<AlignHorizontalDistributeCenter size={14} />对齐实验</button>
+              )}
+              <button type="button" role="tab" aria-selected={view === 'explain'} onClick={() => showConcept(null)}>{view === 'explain' && <InkOutline radius={7} seed={9} />}<BookOpen size={14} />{t('讲解')}</button>
+            </div>
+            <div className="header-actions">
+              <button className={`icon-button ${bookmarked ? 'is-bookmarked' : ''}`} type="button" aria-label={t('收藏')} aria-pressed={bookmarked} onClick={() => {
+                const next = !bookmarked;
+                setBookmarked(next);
+                localStorage.setItem(STORAGE.bookmark, String(next));
+                setToast(next ? t('已收藏本课') : t('已取消收藏'));
+              }}>{bookmarked ? <Check size={16} /> : <Bookmark size={16} />}</button>
+              <button className="icon-button" type="button" aria-label={t('分享')} onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(window.location.href);
+                  setToast(t('链接已复制'));
+                } catch { setToast(t('复制失败，请使用浏览器地址栏复制链接')); }
+              }}><Share2 size={16} /></button>
+            </div>
+          </header>
+        )}
 
         <div className="topic-body">
-          <Sidebar lesson={lesson} view={view} currentStage={currentStep.stage} selectedSection={explanationSection} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onStage={showStage} onConcept={showConcept} />
+          {view !== 'settings' && <Sidebar lesson={lesson} view={view} currentStage={currentStep.stage} selectedSection={explanationSection} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onStage={showStage} onConcept={showConcept} onNavigate={setView} />}
           {sidebarOpen && <button className="sidebar-backdrop" type="button" aria-label="关闭本课导航" onClick={() => setSidebarOpen(false)} />}
-          {view === 'explain' ? <Explanation lesson={lesson} selectedSection={explanationSection} /> : (
-            <main className="lesson-main" style={{ '--inspector-width': `${inspectorWidth}px` }}>
+          <main className={`lesson-main ${view === 'visual' ? '' : 'is-hidden'} ${sidebarOpen ? '' : 'is-sidebar-collapsed'} ${resizing ? 'is-resizing' : ''}`.trim()} style={{ '--inspector-width': `${inspectorWidth}px` }}>
               <section className="visual-panel" aria-label="KMP 动画工作台">
                 <div className="player-stage">
                   <Player
                     ref={playerRef}
                     component={KmpCanvas}
-                    inputProps={{ timeline }}
+                    inputProps={{ timeline, lang: prefs.lang, background: prefs.background }}
                     durationInFrames={timeline.totalFrames}
                     compositionWidth={1920}
                     compositionHeight={1080}
@@ -412,23 +462,25 @@ export default function App() {
               <Splitter
                 orientation="vertical"
                 label="调整动画区与右栏的宽度"
-                onStart={() => { ratioStartRef.current = inspectorRatio; }}
+                onStart={() => { ratioStartRef.current = inspectorRatio; setResizing(true); }}
                 onDrag={(delta) => {
                   const startPx = inspectorWidthOf(ratioStartRef.current, viewportWidth);
                   const next = clampInspectorRatio((startPx - delta) / viewportWidth, viewportWidth);
                   ratioRef.current = next;
                   setInspectorRatio(next);
                 }}
-                onEnd={() => { try { localStorage.setItem(STORAGE.inspectorRatio, String(ratioRef.current)); } catch { /* 隐私模式下忽略 */ } }}
+                onEnd={() => { setResizing(false); try { localStorage.setItem(STORAGE.inspectorRatio, String(ratioRef.current)); } catch { /* 隐私模式下忽略 */ } }}
               />
 
               <Inspector
                 code={<CodePanel language={language} onLanguageChange={setLanguage} mode={config.mode} op={currentStep.op} />}
                 config={<ConfigPanel config={config} presets={lesson.presets} disabled={isPlaying || Boolean(quiz)} onApply={applyConfig} onRandom={() => applyConfig(generateOverlapCase(config.mode))} />}
-                logs={<LogPanel logs={logs} onClear={() => setLogs([])} />}
+                logs={<LogPanel logs={logs} onClear={() => setLogs([])} t={t} en={prefs.lang === 'en'} />}
               />
-            </main>
-          )}
+          </main>
+          {SHOW_ALIGN_LAB && view === 'align' && <AlignmentLab />}
+          {view === 'settings' && <SettingsPage />}
+          {view === 'explain' && <Explanation lesson={lesson} selectedSection={explanationSection} />}
         </div>
       </div>
       {toast && <div className="toast" role="status">{toast}</div>}

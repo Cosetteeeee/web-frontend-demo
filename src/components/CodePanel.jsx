@@ -1,11 +1,92 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Code2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, Code2 } from 'lucide-react';
 import { getCodeSnippet } from '../kmp/code.js';
 import { highlightCode } from '../kmp/highlighter.js';
 import InkCard from './InkCard.jsx';
 import InkRule from './InkRule.jsx';
+import { usePrefs } from '../prefs.js';
+import { translate } from '../i18n.js';
+
+const LANGUAGES = [
+  { id: 'python', label: 'Python' },
+  { id: 'javascript', label: 'JavaScript' },
+];
+
+/** 语言选择：自定义下拉，样式与代码卡一致（细边框 + 圆角 + 选中打勾）。 */
+function LanguageSelect({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const current = LANGUAGES.find((item) => item.id === value) || LANGUAGES[0];
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointerDown = (event) => {
+      if (menuRef.current?.contains(event.target) || triggerRef.current?.contains(event.target)) return;
+      setOpen(false);
+    };
+    const onKeyDown = (event) => { if (event.key === 'Escape') setOpen(false); };
+    const close = () => setOpen(false);
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
+
+  const toggle = () => {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) setPos({ top: Math.round(rect.bottom + 6), right: Math.round(window.innerWidth - rect.right) });
+    setOpen((prev) => !prev);
+  };
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        className="lang-trigger"
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Language"
+        onClick={toggle}
+      >
+        {current.label}
+        <ChevronDown size={13} />
+      </button>
+      {open && pos && (
+        <div className="lang-menu" style={{ top: pos.top, right: pos.right }} role="listbox" aria-label="Language" ref={menuRef}>
+          {LANGUAGES.map((item) => {
+            const selected = item.id === value;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                className={`lang-item ${selected ? 'is-selected' : ''}`}
+                onClick={() => { onChange(item.id); setOpen(false); }}
+              >
+                <span>{item.label}</span>
+                {selected && <Check size={14} className="lang-check" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}
 
 export default function CodePanel({ language, onLanguageChange, mode, op }) {
+  const prefs = usePrefs();
+  const t = (text) => translate(text, prefs.lang);
   const snippet = useMemo(() => getCodeSnippet(language, mode), [language, mode]);
   const highlighted = snippet.lineMap[op] ?? [];
   const highlightKey = highlighted.join(',');
@@ -43,13 +124,10 @@ export default function CodePanel({ language, onLanguageChange, mode, op }) {
   }, [html]);
 
   return (
-    <InkCard className="code-panel" aria-label="算法代码" seed={13}>
+    <InkCard className="code-panel" aria-label={t('代码')} seed={13}>
       <header className="panel-header">
-        <div className="panel-title"><Code2 size={16} />代码</div>
-        <select aria-label="代码语言" value={language} onChange={(event) => onLanguageChange(event.target.value)}>
-          <option value="python">Python</option>
-          <option value="javascript">JavaScript</option>
-        </select>
+        <div className="panel-title"><Code2 size={16} />{t('代码')}</div>
+        <LanguageSelect value={language} onChange={onLanguageChange} />
       </header>
       <InkRule seed={31} />
       <div className="code-scroll">

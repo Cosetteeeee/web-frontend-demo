@@ -1,0 +1,16 @@
+{
+  "title": "最长相等真前后缀",
+  "defaultPreset": "ABAB",
+  "presets": [
+    { "id": "ABAB", "label": "ABAB", "text": "ABAB", "note": "来自 ABABC 已匹配的部分；最长相等前后缀为 AB" },
+    { "id": "AAAA", "label": "AAAA", "text": "AAAA", "note": "多个合法候选，考的是选出最长" },
+    { "id": "ABCA", "label": "ABCA", "text": "ABCA", "note": "没有任何合法候选，结果为 0" },
+    { "id": "ABABA", "label": "ABABA", "text": "ABABA", "note": "候选 3 与 1 都合法，最长是 3" }
+  ],
+  "rules": [
+    "重叠长度 L 表示下条的前 L 个字符与上条的后 L 个字符对齐。",
+    "前缀 = p[0..L-1]，后缀 = p[n-L..n-1]；逐字符相等才算合法。",
+    "L = n 时两串完全重叠，即使相等也不属于真前后缀。",
+    "所有合法 L 中最大的那个，就是 next[n] 的值。"
+  ]
+}

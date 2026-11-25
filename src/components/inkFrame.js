@@ -35,9 +35,11 @@ export function paintFrame(svg, width, height, { radius = 11, seed = 11, strokeW
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   svg.setAttribute('width', w);
   svg.setAttribute('height', h);
+  /* 尺寸变化时由 CSS 拉伸贴合盒子，避免边框比盒子窄/宽 */
+  svg.setAttribute('preserveAspectRatio', 'none');
   svg.replaceChildren();
   const rc = rough.svg(svg);
-  svg.appendChild(rc.path(roundedRectPath(w, h, radius), {
+  const path = rc.path(roundedRectPath(w, h, radius), {
     stroke: INK,
     strokeWidth,
     fill: 'none',
@@ -46,7 +48,10 @@ export function paintFrame(svg, width, height, { radius = 11, seed = 11, strokeW
     seed,
     disableMultiStroke: true,
     preserveVertices: true,
-  }));
+  });
+  /* 盒子被拉伸时线宽不跟着缩放：否则快速拖宽左/右边框会变粗、拖窄会变细 */
+  path.setAttribute('vector-effect', 'non-scaling-stroke');
+  svg.appendChild(path);
 }
 
 /** 观察宿主尺寸并在变化时重绘；返回的清理函数会断开观察器。 */
@@ -58,18 +63,29 @@ export function useInkFrame(hostRef, svgRef, options = {}) {
     if (!host || !svg) return undefined;
 
     let frame = 0;
+    let settle = 0;
     const draw = () => {
       frame = 0;
       const { width, height } = host.getBoundingClientRect();
       paintFrame(svg, width, height, { radius, seed, strokeWidth, roughness, bowing });
     };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(draw); };
+    const paintNow = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(draw);
+    };
+    /* 拖拽/收起动画期间尺寸每帧都在变：先等尺寸稳定再重画，
+       否则手绘路径每帧重算，右边框会出现抖动。 */
+    const schedule = () => {
+      window.clearTimeout(settle);
+      settle = window.setTimeout(paintNow, 90);
+    };
 
-    schedule();
+    paintNow();
     const observer = new ResizeObserver(schedule);
     observer.observe(host);
     return () => {
       observer.disconnect();
+      window.clearTimeout(settle);
       if (frame) cancelAnimationFrame(frame);
     };
   }, [radius, seed, strokeWidth, roughness, bowing]);
