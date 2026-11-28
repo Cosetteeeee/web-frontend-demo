@@ -55,14 +55,6 @@
         "order": 1,
         "labelEn": "Build the LPS table",
         "descriptionEn": "Find the longest proper prefix that is also a suffix"
-      },
-      {
-        "id": "search",
-        "label": "匹配与回退",
-        "description": "复用边界，文本指针不回退",
-        "order": 3,
-        "labelEn": "Search and fallback",
-        "descriptionEn": "Reuse borders; the text pointer never moves back"
       }
     ],
     "concepts": [
@@ -92,6 +84,15 @@
         "order": 2,
         "labelEn": "Alignment lab",
         "descriptionEn": "Drag two strips to find the longest proper border"
+      },
+      {
+        "id": "compare",
+        "label": "匹配与回退",
+        "description": "朴素与 KMP 同一失配位置的两种处理",
+        "view": "compare",
+        "order": 3,
+        "labelEn": "Matching and fallback",
+        "descriptionEn": "Naive vs KMP at the same mismatch"
       }
     ],
     "conceptsEn": [

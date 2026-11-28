@@ -12,6 +12,7 @@ import QuizPanel from './components/QuizPanel.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import Explanation from './components/Explanation.jsx';
 import AlignmentLab from './components/AlignmentLab.jsx';
+import CompareLab from './components/CompareLab.jsx';
 import { SHOW_ALIGN_LAB } from './config/features.js';
 import SettingsPage from './components/SettingsPage.jsx';
 import { usePrefs } from './prefs.js';
@@ -359,8 +360,9 @@ export default function App() {
         <div className="rail-group">
           <button className={`rail-link ${view === 'visual' ? 'is-active' : ''}`} type="button" aria-label={t('算法')} title={t('算法')} onClick={() => setView('visual')}><Binary size={20} /></button>
           {SHOW_ALIGN_LAB && (
-            <button className={`rail-link ${view === 'align' ? 'is-active' : ''}`} type="button" aria-label="对齐实验" title="对齐实验" onClick={() => setView('align')}><AlignHorizontalDistributeCenter size={20} /></button>
+            <button className={`rail-link ${view === 'align' ? 'is-active' : ''}`} type="button" aria-label={t('对齐实验')} title={t('对齐实验')} onClick={() => setView('align')}><AlignHorizontalDistributeCenter size={20} /></button>
           )}
+          <button className={`rail-link ${view === 'compare' ? 'is-active' : ''}`} type="button" aria-label={t('匹配对照')} title={t('匹配对照')} onClick={() => setView('compare')}><GitCompareArrows size={20} /></button>
           <button className={`rail-link ${view === 'explain' ? 'is-active' : ''}`} type="button" aria-label={t('讲解')} title={t('讲解')} onClick={() => showConcept(null)}><BookOpen size={20} /></button>
         </div>
         <div className="rail-spacer" />
@@ -382,8 +384,9 @@ export default function App() {
             <div className="view-tabs" role="tablist" aria-label="课程视图">
               <button type="button" role="tab" aria-selected={view === 'visual'} onClick={() => setView('visual')}>{view === 'visual' && <InkOutline radius={7} seed={5} />}<Binary size={14} />{t('可视化')}</button>
               {SHOW_ALIGN_LAB && (
-                <button type="button" role="tab" aria-selected={view === 'align'} onClick={() => setView('align')}>{view === 'align' && <InkOutline radius={7} seed={11} />}<AlignHorizontalDistributeCenter size={14} />对齐实验</button>
+                <button type="button" role="tab" aria-selected={view === 'align'} onClick={() => setView('align')}>{view === 'align' && <InkOutline radius={7} seed={11} />}<AlignHorizontalDistributeCenter size={14} />{t('对齐实验')}</button>
               )}
+              <button type="button" role="tab" aria-selected={view === 'compare'} onClick={() => setView('compare')}>{view === 'compare' && <InkOutline radius={7} seed={13} />}<GitCompareArrows size={14} />{t('匹配对照')}</button>
               <button type="button" role="tab" aria-selected={view === 'explain'} onClick={() => showConcept(null)}>{view === 'explain' && <InkOutline radius={7} seed={9} />}<BookOpen size={14} />{t('讲解')}</button>
             </div>
             <div className="header-actions">
@@ -479,6 +482,7 @@ export default function App() {
               />
           </main>
           {SHOW_ALIGN_LAB && view === 'align' && <AlignmentLab />}
+          {view === 'compare' && <CompareLab />}
           {view === 'settings' && <SettingsPage />}
           {view === 'explain' && <Explanation lesson={lesson} selectedSection={explanationSection} />}
         </div>

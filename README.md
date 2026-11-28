@@ -43,6 +43,8 @@ npm run preview
 - 与动画同步的英文运行日志。
 - 六道动态测验题、答案解释和相关步骤回看。
 - 讲解视图、本课阶段与概念导航、侧栏折叠、收藏及链接分享。
+- 对齐实验页（难点二）：拖动字符条构造最长相等真前后缀，先猜后验、候选记录、next 表联动。
+- 匹配与回退页（难点三骨架）：朴素匹配与 KMP 左右双栏，按「第 k 次比较」同步单步，显示失配处理、主串指针轨迹与比较次数。
 - 本地保存最近输入、代码语言、播放速度和收藏状态。
 
 ## 数据与代码结构
@@ -52,6 +54,9 @@ npm run preview
 - `src/kmp/KmpCanvas.jsx`、`src/kmp/draw.js`：Remotion + rough.js 场景。
 - `src/kmp/code.js`：双语言代码和行映射。
 - `src/kmp/quiz.js`：重叠用例与动态测验生成。
+- `src/compare/engine.js`：朴素匹配与 KMP 的比较轨迹，两侧按比较次数对齐成双栏帧。
+- `src/components/CompareLab.jsx`、`data/d3.json`：匹配与回退对照页及其预设、规则文案。
+- `src/components/AlignmentLab.jsx`、`src/align/align.js`、`data/align.json`：对齐实验页；入口由 `src/config/features.js` 的 `SHOW_ALIGN_LAB` 控制。
 - `src/components/Inspector.jsx`、`Splitter.jsx`：右栏宽度与三块卡片高度的拖拽伸缩。宽度按视口比例保存（默认 27%，上限 38%，下限 300px），三块高度按比例保存，窗口缩放时整体等比跟随，不设固定像素上限；键盘方向键可微调。
 - `src/components/inkFrame.js`、`InkCard.jsx`、`InkRule.jsx`、`InkOutline.jsx`：手绘墨线。外框与选中态方框都只描一道线（`disableMultiStroke` + `preserveVertices`），线条细而连续；尺寸变化由 ResizeObserver 触发重绘。
 - `src/components/`：播放器、配置、代码、测验、侧栏和讲解组件；代码、输入、日志面板和播放条都套在同一套 `InkCard` 外框里，彼此独立而非连体分隔。

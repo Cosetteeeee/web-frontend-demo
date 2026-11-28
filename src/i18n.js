@@ -8,6 +8,8 @@ export const EN = {
   '字符串算法': 'String Algorithms',
   '可视化': 'Visualize',
   '讲解': 'Explain',
+  '对齐实验': 'Alignment lab',
+  '匹配对照': 'Compare',
   '首页': 'Home',
   '设置': 'Settings',
   '键盘快捷键': 'Keyboard shortcuts',
