@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Player } from '@remotion/player';
-import { AlignHorizontalDistributeCenter, Binary, BookOpen, Bookmark, Check, Home, PanelLeft, ScrollText, Settings, Share2, Trash2 } from 'lucide-react';
+import { AlignHorizontalDistributeCenter, Binary, BookOpen, Bookmark, Check, GitCompareArrows, Home, PanelLeft, ScrollText, Settings, Share2, Trash2 } from 'lucide-react';
 import KmpCanvas from './kmp/KmpCanvas.jsx';
 import { zhMessage } from './kmp/draw.js';
 import { buildTimeline, getStepBoundary, locateFrame } from './kmp/engine.js';

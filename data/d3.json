@@ -1,0 +1,45 @@
+{
+  "title": "匹配与回退",
+  "titleEn": "Matching and fallback",
+  "lead": "同一组主串与模式串左右对照：朴素匹配每次失配把起点右移一格、主串指针退回；KMP 复用相等前后缀，只回退 j，i 始终向前。",
+  "leadEn": "The same text and pattern side by side: naive matching shifts the start by one cell after every mismatch and moves the text pointer back; KMP reuses the border, only pulling j back while i keeps moving forward.",
+  "presets": [
+    {
+      "id": "default",
+      "label": "默认对照",
+      "labelEn": "Default",
+      "text": "ABABABABC",
+      "pattern": "ABABC",
+      "note": "第一次失配在 ABAB 之后，两侧都停在 i = 4。",
+      "noteEn": "The first mismatch follows ABAB; both sides stop at i = 4."
+    },
+    {
+      "id": "longBorder",
+      "label": "长边界",
+      "labelEn": "Long border",
+      "text": "AAAAAAAAAB",
+      "pattern": "AAAAB",
+      "note": "边界很长：KMP 一次回退就保留大部分已匹配字符。",
+      "noteEn": "A long border: one KMP fallback keeps most of the matched characters."
+    },
+    {
+      "id": "noMatch",
+      "label": "无匹配",
+      "labelEn": "No match",
+      "text": "ABABABAB",
+      "pattern": "ABABAC",
+      "note": "重叠密集但始终差一个字符，两侧都返回 -1。",
+      "noteEn": "Overlaps everywhere but never a full match; both sides return -1."
+    }
+  ],
+  "rules": [
+    "朴素匹配：失配后 start += 1，下一次比较从新起点重新开始，i 会回退。",
+    "KMP：失配且 j > 0 时 j = next[j - 1]，i 不动；j = 0 时只前进 i。",
+    "next 值 = 可以保留的已匹配长度，不是模式串移动的格数。"
+  ],
+  "rulesEn": [
+    "Naive matching: after a mismatch start += 1 and the next comparison restarts from the new start, so i moves back.",
+    "KMP: on a mismatch with j > 0 set j = next[j - 1] and keep i; with j = 0 only i advances.",
+    "The next value is the matched length that survives, not how far the pattern slides."
+  ]
+}
