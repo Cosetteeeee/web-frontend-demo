@@ -29,16 +29,19 @@ export function buildQuiz(config) {
   const steps = timeline.steps;
   const indexOf = (op, fallback = 0) => Math.max(0, steps.findIndex((step) => step.op === op) < 0 ? fallback : steps.findIndex((step) => step.op === op));
   const extend = steps.find((step) => step.op === 'lpsExtend') ?? steps[0];
+  const extendIndex = extend.writtenLpsIndex ?? extend.k ?? 0;
   const fallback = steps.find((step) => step.op === 'searchFallback');
   const final = steps.at(-1);
-  const resultText = final.op === 'found' ? `返回 ${final.expectedMatchIndex}` : '返回 -1';
+  const expectedIndex = Number.isInteger(final.expectedMatchIndex) ? final.expectedMatchIndex : null;
+  const resultText = final.op === 'found' ? `返回 ${expectedIndex ?? 0}` : '返回 -1';
+  const resultBase = [0, 1, 2, 3].filter((value) => value !== expectedIndex);
   const resultOptions = final.op === 'found'
-    ? ['返回 -1', `返回 ${Math.max(0, final.expectedMatchIndex + 1)}`, resultText, `返回 ${final.expectedMatchIndex + 2}`]
-    : [`返回 ${final.expectedMatchIndex}`, '返回 0', resultText, '返回 1'];
-  const resultTextEn = final.op === 'found' ? `return ${final.expectedMatchIndex}` : 'return -1';
+    ? ['返回 -1', `返回 ${Math.max(0, (expectedIndex ?? 0) + 1)}`, resultText, `返回 ${(expectedIndex ?? 0) + 2}`]
+    : [`返回 ${resultBase[0]}`, `返回 ${resultBase[1]}`, resultText, `返回 ${resultBase[2]}`];
+  const resultTextEn = final.op === 'found' ? `return ${expectedIndex ?? 0}` : 'return -1';
   const resultOptionsEn = final.op === 'found'
-    ? ['return -1', `return ${Math.max(0, final.expectedMatchIndex + 1)}`, resultTextEn, `return ${final.expectedMatchIndex + 2}`]
-    : [`return ${final.expectedMatchIndex}`, 'return 0', resultTextEn, 'return 1'];
+    ? ['return -1', `return ${Math.max(0, (expectedIndex ?? 0) + 1)}`, resultTextEn, `return ${(expectedIndex ?? 0) + 2}`]
+    : [`return ${resultBase[0]}`, `return ${resultBase[1]}`, resultTextEn, `return ${resultBase[2]}`];
 
   return [
     {
@@ -56,8 +59,8 @@ export function buildQuiz(config) {
     {
       category: '建表',
       categoryEn: 'Construction',
-      question: `本次匹配成功后写入 lps[${extend.k ?? 0}] = ${extend.len ?? 0}，这个数字表示什么？`,
-      questionEn: `After this match the table stores lps[${extend.k ?? 0}] = ${extend.len ?? 0}. What does that number mean?`,
+      question: `本次匹配成功后写入 lps[${extendIndex}] = ${extend.len ?? 0}，这个数字表示什么？`,
+      questionEn: `After this match the table stores lps[${extendIndex}] = ${extend.len ?? 0}. What does that number mean?`,
       options: ['模式串应移动的格数', '最长相等真前后缀的长度', '文本指针前进的次数', '文本中该字符重复出现的次数'],
       optionsEn: ['How many cells the pattern should slide', 'The length of the longest proper border', 'How many times the text pointer advanced', 'How often that character repeats in the text'],
       answer: 1,
