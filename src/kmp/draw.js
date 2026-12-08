@@ -641,8 +641,7 @@ function buildScene(timeline, frame) {
   const claimed = normRange(cur.claimedMatchRange);
   const claimedStart = claimed ? Math.round(claimed.start) : null;
 
-  const lpsNow = lpsCur ? numOr(lpsCur[Math.round(numOr(j) ?? 0)]) : null;
-  const retained = numOr(cur.retainedLength) ?? lpsNow;
+  const retained = numOr(cur.retainedLength);
   const shift = numOr(cur.shiftBy);
 
   let result = null;
@@ -688,8 +687,8 @@ function buildScene(timeline, frame) {
     searchJ,
     searchILabel: pointerLabel('i', prevSearch ? prev.i : cur.i, cur.i),
     searchJLabel: pointerLabel('j', prevSearch ? prev.j : cur.j, cur.j),
-    lpsKLabel: pointerLabel('k', prevSearch === curSearch ? prev.i : cur.i, cur.i),
-    lpsLenLabel: pointerLabel('len', prevSearch === curSearch ? prev.k : cur.k, cur.k),
+    lpsILabel: pointerLabel('i', prev.i, cur.i),
+    lpsKLabel: pointerLabel('k', prev.k, cur.k),
     k,
     len,
     comparisons,
@@ -1312,7 +1311,7 @@ function drawStage(ctx, s) {
     const fadeK = edgeFadeAt(patX + position * patStep + patCell);
     hairline(ctx, cx, patBottom, cx, jChipY, { color: COLORS.blue, width: 2, alpha: lpsAlpha * fadeK });
     markerDot(ctx, cx, patBottom + 2.6, COLORS.blue, lpsAlpha * fadeK, 2.6);
-    pointerChip(ctx, cx, jChipY, s.lpsKLabel, COLORS.blue, lpsAlpha * fadeK);
+    pointerChip(ctx, cx, jChipY, s.lpsILabel, COLORS.blue, lpsAlpha * fadeK);
   }
 
   const kChipY = jChipY + 32;
@@ -1322,7 +1321,7 @@ function drawStage(ctx, s) {
     const fadeLen = edgeFadeAt(patX + position * patStep + patCell);
     hairline(ctx, cx, patBottom, cx, kChipY, { color: COLORS.amber, width: 2, alpha: lpsAlpha * fadeLen });
     markerDot(ctx, cx, patBottom + 2.6, COLORS.amber, lpsAlpha * fadeLen, 2.6);
-    pointerChip(ctx, cx, kChipY, s.lpsLenLabel, COLORS.amber, lpsAlpha * fadeLen);
+    pointerChip(ctx, cx, kChipY, s.lpsKLabel, COLORS.amber, lpsAlpha * fadeLen);
   }
 
   /* ---------------- lps prefix length bracket ---------------- */
@@ -1465,7 +1464,7 @@ function drawTable(ctx, s) {
     letterSpacing: 0.4,
   });
 
-  text(ctx, 'lps / next', x0 - 20, t.valueY + t.valueH / 2, {
+  text(ctx, 'lps[i]', x0 - 20, t.valueY + t.valueH / 2, {
     size: 13,
     weight: 500,
     color: COLORS.inkFaint,
