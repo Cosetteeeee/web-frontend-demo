@@ -120,7 +120,7 @@ function Column({ side, state, text, pattern, lps, en }) {
   );
 }
 
-export default function CompareLab() {
+export default function CompareLab({ active = true }) {
   const prefs = usePrefs();
   const en = prefs.lang === 'en';
   const t = (text) => translate(text, prefs.lang);
@@ -146,6 +146,10 @@ export default function CompareLab() {
     setPlaying(false);
     setIndex(0);
   }, [run]);
+
+  useEffect(() => {
+    if (!active) setPlaying(false);
+  }, [active]);
 
   const stepTo = useCallback((next) => {
     setPlaying(false);
@@ -182,6 +186,7 @@ export default function CompareLab() {
   return (
     <main className="cmp-page" aria-label={en ? 'Matching and fallback comparison' : '匹配与回退对照'}>
       <header className="cmp-head">
+        <p className="cmp-eyebrow">难点 03 · 匹配与回退</p>
         <h1>{en ? compareData.titleEn : compareData.title}</h1>
         <p>{en ? compareData.leadEn : compareData.lead}</p>
         <div className="cmp-presets" role="group" aria-label={t('情景')}>

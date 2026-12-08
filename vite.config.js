@@ -10,8 +10,10 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        main: resolve(process.cwd(), 'index.html'),
-        d1: resolve(process.cwd(), 'src/d1.html'),
+        index: resolve(process.cwd(), 'index.html'),
+        d1: resolve(process.cwd(), 'd1.html'),
+        d2: resolve(process.cwd(), 'd2.html'),
+        d3: resolve(process.cwd(), 'd3.html'),
       },
     },
   },

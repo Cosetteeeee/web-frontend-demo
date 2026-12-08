@@ -22,7 +22,7 @@ const SHORTCUTS = [
       ['减速', '−'],
     ],
   },
-  { group: '导航', items: [['可视化视图', 'V'], ['讲解视图', 'E'], ['展开 / 收起侧栏', 'Ctrl+B']] },
+  { group: '导航', items: [['构造 LPS 页', 'V'], ['讲解视图', 'E'], ['展开 / 收起侧栏', 'Ctrl+B']] },
 ];
 
 export default function SettingsPage() {
