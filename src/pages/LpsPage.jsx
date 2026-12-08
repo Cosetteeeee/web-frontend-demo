@@ -12,13 +12,36 @@ import Inspector from '../components/Inspector.jsx';
 import LogPanel from '../components/LogPanel.jsx';
 import { translate } from '../i18n.js';
 import { usePrefs } from '../prefs.js';
+import Splitter from '../components/Splitter.jsx';
 import lessonData from '../../data/d1.json';
 
 const STORAGE = {
   config: 'kmp:config',
   language: 'kmp:language',
   rate: 'kmp:playback-rate',
+  inspectorRatio: 'kmp:inspector-ratio',
 };
+
+/* 右栏宽度按视口比例保存：默认 23.5%，最宽 38%，下限 300px */
+const INSPECTOR_MIN_PX = 300;
+const INSPECTOR_MAX_RATIO = 0.38;
+const INSPECTOR_DEFAULT_RATIO = 0.235;
+
+function clampInspectorRatio(ratio, viewportWidth) {
+  const low = Math.min(INSPECTOR_MIN_PX / viewportWidth, INSPECTOR_MAX_RATIO);
+  return Math.min(Math.max(ratio, low), INSPECTOR_MAX_RATIO);
+}
+
+function inspectorWidthOf(ratio, viewportWidth) {
+  const max = Math.max(INSPECTOR_MIN_PX, Math.round(viewportWidth * INSPECTOR_MAX_RATIO));
+  return Math.round(Math.min(Math.max(clampInspectorRatio(ratio, viewportWidth) * viewportWidth, INSPECTOR_MIN_PX), max));
+}
+
+function storedInspectorRatio() {
+  const saved = Number(localStorage.getItem(STORAGE.inspectorRatio));
+  if (Number.isFinite(saved) && saved > 0) return Math.min(Math.max(saved, 0.12), INSPECTOR_MAX_RATIO);
+  return INSPECTOR_DEFAULT_RATIO;
+}
 
 function storedConfig(fallback) {
   try {
@@ -40,6 +63,13 @@ export default function LpsPage({ active = true }) {
   const [language, setLanguage] = useState(() => localStorage.getItem(STORAGE.language) || 'python');
   const [logs, setLogs] = useState([]);
   const [quiz, setQuiz] = useState(null);
+  const [inspectorRatio, setInspectorRatio] = useState(storedInspectorRatio);
+  const [resizing, setResizing] = useState(false);
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
+  const ratioStartRef = useRef(inspectorRatio);
+  const ratioRef = useRef(inspectorRatio);
+  ratioRef.current = inspectorRatio;
+  const inspectorWidth = inspectorWidthOf(inspectorRatio, viewportWidth);
   const playerRef = useRef(null);
   const quizOriginRef = useRef(null);
   const logTimelineRef = useRef(null);
@@ -74,6 +104,12 @@ export default function LpsPage({ active = true }) {
     playerRef.current?.pause();
     setIsPlaying(false);
   }, [active]);
+
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => () => {
     playerRef.current?.pause();
@@ -232,6 +268,7 @@ export default function LpsPage({ active = true }) {
   }
 
   return (
+    <main className={`lesson-main ${resizing ? 'is-resizing' : ''}`.trim()} style={{ '--inspector-width': `${inspectorWidth}px` }}>
       <section className="visual-panel" aria-label={t('KMP 动画工作台')}>
         <div className="player-stage">
           <Player
@@ -283,6 +320,22 @@ export default function LpsPage({ active = true }) {
           quizActive={Boolean(quiz)}
         />
       </section>
+
+      <Splitter
+        orientation="vertical"
+        label={t('调整动画区与右栏的宽度')}
+        onStart={() => { ratioStartRef.current = inspectorRatio; setResizing(true); }}
+        onDrag={(delta) => {
+          const startPx = inspectorWidthOf(ratioStartRef.current, viewportWidth);
+          const next = clampInspectorRatio((startPx - delta) / viewportWidth, viewportWidth);
+          ratioRef.current = next;
+          setInspectorRatio(next);
+        }}
+        onEnd={() => {
+          setResizing(false);
+          try { localStorage.setItem(STORAGE.inspectorRatio, String(ratioRef.current)); } catch { /* 隐私模式下忽略 */ }
+        }}
+      />
 
       <Inspector
         code={<CodePanel language={language} onLanguageChange={setLanguage} mode={config.mode} op={currentStep.op} />}
