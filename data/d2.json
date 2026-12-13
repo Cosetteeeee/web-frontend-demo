@@ -1,36 +1,42 @@
 {
   "title": "最长相等真前后缀",
+  "titleEn": "Longest equal proper border",
   "defaultPreset": "ABAB",
   "presets": [
     {
       "id": "guide",
       "label": "ABABAB",
       "text": "ABABAB",
-      "note": "引导示例：L=4 与 L=2 都合法，最长是 4"
+      "note": "引导示例：L=4 与 L=2 都合法，最长是 4",
+      "noteEn": "Guide example: L=4 and L=2 are both valid, and the longest is 4."
     },
     {
       "id": "ABAB",
       "label": "ABAB",
       "text": "ABAB",
-      "note": "来自 ABABC 已匹配的部分；最长相等前后缀为 AB"
+      "note": "来自 ABABC 已匹配的部分；最长相等前后缀为 AB",
+      "noteEn": "The matched part of ABABC; the longest equal border is AB."
     },
     {
       "id": "AAAA",
       "label": "AAAA",
       "text": "AAAA",
-      "note": "多个合法候选，考的是选出最长"
+      "note": "多个合法候选，考的是选出最长",
+      "noteEn": "Several valid candidates; the task is picking the longest."
     },
     {
       "id": "ABCA",
       "label": "ABCA",
       "text": "ABCA",
-      "note": "没有任何合法候选，结果为 0"
+      "note": "没有任何合法候选，结果为 0",
+      "noteEn": "No valid candidate, so the result is 0."
     },
     {
       "id": "ABABA",
       "label": "ABABA",
       "text": "ABABA",
-      "note": "候选 3 与 1 都合法，最长是 3"
+      "note": "候选 3 与 1 都合法，最长是 3",
+      "noteEn": "Candidates 3 and 1 are both valid, and the longest is 3."
     }
   ],
   "rules": [
@@ -38,5 +44,11 @@
     "前缀 = p[0..L-1]，后缀 = p[n-L..n-1]；逐字符相等才算合法。",
     "L = n 时两串完全重叠，即使相等也不属于真前后缀。",
     "所有合法 L 中最大的那个，就是 next[n] 的值。"
+  ],
+  "rulesEn": [
+    "The overlap length L aligns the first L characters of the lower strip with the last L of the upper strip.",
+    "Prefix = p[0..L-1], suffix = p[n-L..n-1]; every character must match for the alignment to be valid.",
+    "At L = n the two strips fully overlap, which never counts as a proper border, even when equal.",
+    "The largest valid L is the value of next[n]."
   ]
 }

@@ -6,6 +6,8 @@ import InkRule from './InkRule.jsx';
 import Splitter from './Splitter.jsx';
 import { clampSideRatio, nativeSideWidth, sideWidthOf, storedSideRatio } from './sideWidth.js';
 import { judgeAlignment, longestValid, nextArray } from '../align/align.js';
+import { usePrefs } from '../prefs.js';
+import { translate } from '../i18n.js';
 
 const PROMPT_KEY = 'align:guide-prompt';
 
@@ -74,6 +76,9 @@ const GUIDE_TASKS = [
   },
 ];
 
+/* 提示文案同时存中英两份，切换语言时不会残留另一种语言的半句 */
+const msg = (zh, en) => ({ zh, en });
+
 function isValidText(value) {
   return typeof value === 'string'
     && value.length >= CUSTOM_LIMIT.min
@@ -108,6 +113,10 @@ function readStored() {
 }
 
 export default function AlignmentLab({ active = true }) {
+  const prefs = usePrefs();
+  const en = prefs.lang === 'en';
+  const t = (text) => translate(text, prefs.lang);
+  const say = (pair) => (en ? pair.en : pair.zh);
   const initial = useMemo(readStored, []);
   /* 同标签页内换页再回来：定格在上一次的对齐 / 判定 / 引导进度（关掉标签页才重置） */
   const restored = useMemo(readSessionAlign, []);
@@ -190,7 +199,9 @@ export default function AlignmentLab({ active = true }) {
   const guideActive = guide !== 'done';
   const preset = alignData.presets.find((item) => item.id === (guideActive ? 'guide' : presetId)) || alignData.presets[0];
   const isCustom = !guideActive && presetId === 'custom' && isValidText(customText);
-  const presetLabel = isCustom ? `自定义 ${customText}` : (guideActive ? GUIDE_TEXT : preset.label);
+  const presetLabel = isCustom
+    ? (en ? `Custom ${customText}` : `自定义 ${customText}`)
+    : (guideActive ? GUIDE_TEXT : preset.label);
   const pattern = guideActive ? GUIDE_TEXT : (isCustom ? customText : preset.text);
   const n = pattern.length;
   const MIN_L = 1;                   // 允许只保留 1 个字符的重叠，L=1 也是合法候选
@@ -352,7 +363,10 @@ export default function AlignmentLab({ active = true }) {
     if (guideActive) return;
     const value = String(raw).trim().toUpperCase();
     if (!isValidText(value)) {
-      setCustomError(`请输入 ${CUSTOM_LIMIT.min}–${CUSTOM_LIMIT.max} 个大写字母（A–Z）`);
+      setCustomError(msg(
+        `请输入 ${CUSTOM_LIMIT.min}–${CUSTOM_LIMIT.max} 个大写字母（A–Z）`,
+        `Enter ${CUSTOM_LIMIT.min}–${CUSTOM_LIMIT.max} uppercase letters (A–Z)`,
+      ));
       return;
     }
     setCustomError('');
@@ -458,7 +472,10 @@ export default function AlignmentLab({ active = true }) {
         setTaskDone(true);
         setGuideError('');
       } else {
-        setGuideError(`目标是对到 L=${GUIDE_TEXT.length - 2}：把下条向右拖 2 格，再检查。`);
+        setGuideError(msg(
+          `目标是对到 L=${GUIDE_TEXT.length - 2}：把下条向右拖 2 格，再检查。`,
+          `The target is L=${GUIDE_TEXT.length - 2}: drag the lower strip 2 cells right, then check.`,
+        ));
       }
     } else if (guideStep === 2) {
       if (result.L === n && !result.valid) {
@@ -466,10 +483,10 @@ export default function AlignmentLab({ active = true }) {
           setTaskDone(true);
           setGuideError('');
         } else {
-          setGuideError('先选“不合法”，再检查整串重叠。');
+          setGuideError(msg('先选“不合法”，再检查整串重叠。', 'Pick "Invalid" first, then check the full overlap.'));
         }
       } else {
-        setGuideError('把下条拖回完全重叠（L=6），再检查。');
+        setGuideError(msg('把下条拖回完全重叠（L=6），再检查。', 'Drag the lower strip back to full overlap (L=6), then check.'));
       }
     } else if (guideStep === 3 && result.L === 2 && result.valid) {
       setGuideError('');
@@ -480,17 +497,20 @@ export default function AlignmentLab({ active = true }) {
     if (!best) return;
     if (guide === 'task' && guideStep === 3) {
       if (validCandidates.length < 2) {
-        setGuideError('先在 L=2 点一次“检查此对齐”，收集两条合法候选。');
+        setGuideError(msg('先在 L=2 点一次“检查此对齐”，收集两条合法候选。', 'Press "Check this alignment" at L=2 first to collect two valid candidates.'));
         return;
       }
       if (best.L !== GUIDE_TEXT.length - 2) {
-        setGuideError('最长候选应为 4，请检查 L=4 是否已经记录。');
+        setGuideError(msg('最长候选应为 4，请检查 L=4 是否已经记录。', 'The longest candidate should be 4 — check whether L=4 is recorded.'));
         return;
       }
     }
     const actual = next[n];
     if (actual > best.L) {
-      setChooseError(`查找错误：漏了 L=${actual}，先检查它再选最长。`);
+      setChooseError(msg(
+        `查找错误：漏了 L=${actual}，先检查它再选最长。`,
+        `Lookup error: L=${actual} was missed — check it before choosing the longest.`,
+      ));
       return;
     }
     setChooseError('');
@@ -603,7 +623,9 @@ export default function AlignmentLab({ active = true }) {
       setChecked(null);
       setGuess(null);
     } else {
-      setPickError(index === 0 ? '第 0 位是前缀的第一个字符，再往右一格。' : '前缀从第 0 位开始，最后一个字符在第 ' + target + ' 格。');
+      setPickError(index === 0
+        ? msg('第 0 位是前缀的第一个字符，再往右一格。', "Index 0 is the prefix's first character — one cell to the right.")
+        : msg('前缀从第 0 位开始，最后一个字符在第 ' + target + ' 格。', `The prefix starts at index 0, so its last character is cell ${target}.`));
     }
   };
 
@@ -617,33 +639,37 @@ export default function AlignmentLab({ active = true }) {
       <header className="align-head">
         <div className="align-head-copy">
           <div className="align-head-title">
-            <h1>最长相等真前后缀</h1>
+            <h1>{en ? alignData.titleEn : alignData.title}</h1>
             <button
               className={`align-replay ${coach ? 'is-coach' : ''}`}
               type="button"
               ref={replayRef}
               onClick={replayGuide}
-            >重看引导</button>
-            {coach && <span className="align-coach" role="status">想看引导？点这里「重看引导」</span>}
+            >{t('重看引导')}</button>
+            {coach && <span className="align-coach" role="status">{t('想看引导？点这里「重看引导」')}</span>}
           </div>
-          <p className="align-lead">拖动下条字符带，让它的前缀与上条的后缀重叠；先判断这次对齐是否合法，再点检查核对；检查过的条目会进入候选表，最后选出最长的一个——它就是 <code>next[{n}]</code>。</p>
+          <p className="align-lead">
+            {en
+              ? <>Drag the lower strip until its prefix overlaps the upper suffix; judge whether the alignment is valid, then check it to confirm. Checked entries land in the candidate table, and the longest one becomes <code>next[{n}]</code>.</>
+              : <>拖动下条字符带，让它的前缀与上条的后缀重叠；先判断这次对齐是否合法，再点检查核对；检查过的条目会进入候选表，最后选出最长的一个——它就是 <code>next[{n}]</code>。</>}
+          </p>
         </div>
       </header>
 
       <div className="align-body">
-        <InkCard className="align-stage" aria-label="对齐实验区">
+        <InkCard className="align-stage" aria-label={t('对齐实验区')}>
           {guide === 'intro' && !askGuide && (
             <div className="align-intro">
               <div className="align-intro-card">
-                <h2>先花 30 秒认识它</h2>
+                <h2>{t('先花 30 秒认识它')}</h2>
                 <ul>
-                  <li><b>前缀</b>：从第 0 位开始的一段</li>
-                  <li><b>后缀</b>：到末尾结束的一段</li>
-                  <li><b>真前后缀</b>：不能等于整个字符串</li>
+                  <li>{en ? <><b>Prefix</b>: a run that starts at index 0</> : <><b>前缀</b>：从第 0 位开始的一段</>}</li>
+                  <li>{en ? <><b>Suffix</b>: a run that ends at the end</> : <><b>后缀</b>：到末尾结束的一段</>}</li>
+                  <li>{en ? <><b>Proper border</b>: not the whole string</> : <><b>真前后缀</b>：不能等于整个字符串</>}</li>
                 </ul>
                 <div className="align-actions">
-                  <button className="primary-button" type="button" onClick={startGuide}>开始引导</button>
-                  <button className="secondary-button" type="button" onClick={finishGuide}>直接进入</button>
+                  <button className="primary-button" type="button" onClick={startGuide}>{t('开始引导')}</button>
+                  <button className="secondary-button" type="button" onClick={finishGuide}>{t('直接进入')}</button>
                 </div>
               </div>
             </div>
@@ -685,7 +711,7 @@ export default function AlignmentLab({ active = true }) {
               onPointerCancel={onPointerUp}
               role="slider"
               tabIndex={0}
-              aria-label="拖动下条字符带调整对齐长度"
+              aria-label={t('拖动下条字符带调整对齐长度')}
               aria-valuenow={L}
               aria-valuemin={1}
               aria-valuemax={n}
@@ -707,30 +733,34 @@ export default function AlignmentLab({ active = true }) {
           </div>
 
           </div>
-          <p className="align-caption">上条固定 = 已匹配部分 <span className="is-mono">p[0..{n - 1}]</span>；下条可拖动，向右拖动 1 格 = 重叠长度减 1。</p>
+          <p className="align-caption">
+            {en
+              ? <>Upper strip fixed = the matched part <span className="is-mono">p[0..{n - 1}]</span>; the lower strip drags: 1 cell right = overlap length minus 1.</>
+              : <>上条固定 = 已匹配部分 <span className="is-mono">p[0..{n - 1}]</span>；下条可拖动，向右拖动 1 格 = 重叠长度减 1。</>}
+          </p>
 
           {guide === 'task' ? (
             <div className="align-guide-bar">
-              <span className="align-guide-dots" aria-label={`引导进度 ${guideStep + (taskDone ? 1 : 0)} / ${GUIDE_TASKS.length}`}>{guideProgress}</span>
-              <span className="align-hint">任务 {guideStep + 1} / {GUIDE_TASKS.length} · {GUIDE_TASKS[guideStep].short}</span>
-              <button className="secondary-button" type="button" onClick={finishGuide}>跳过引导</button>
+              <span className="align-guide-dots" aria-label={en ? `Guide progress ${guideStep + (taskDone ? 1 : 0)} / ${GUIDE_TASKS.length}` : `引导进度 ${guideStep + (taskDone ? 1 : 0)} / ${GUIDE_TASKS.length}`}>{guideProgress}</span>
+              <span className="align-hint">{en ? 'Task' : '任务'} {guideStep + 1} / {GUIDE_TASKS.length} · {t(GUIDE_TASKS[guideStep].short)}</span>
+              <button className="secondary-button" type="button" onClick={finishGuide}>{t('跳过引导')}</button>
             </div>
           ) : (
           <div className="align-transport" ref={transportRef}>
             <div className="align-transport-left">
               <span className="step-readout"><span className="step-hash">L</span><strong>{L}</strong><span>/ {n}</span></span>
-              {!offsetHidden && <span className="align-offset">偏移 {offset} 格</span>}
+              {!offsetHidden && <span className="align-offset">{en ? 'Offset' : '偏移'} {offset} {en ? 'cells' : '格'}</span>}
             </div>
             <div className="transport-controls">
-              <button className="icon-button" type="button" aria-label="重置" onClick={reset}><RotateCcw size={16} /></button>
-              <button className="icon-button" type="button" aria-label="上一候选" disabled={L >= n} onClick={() => { setPlaying(false); setL(L + 1); }}><SkipBack size={17} /></button>
-              <button className="play-button" type="button" aria-label={playing ? '暂停遍历' : '自动遍历'} onClick={() => { if (playing) { setPlaying(false); return; } if (L <= MIN_L) setL(n); setChecked(judgeAlignment(pattern, L <= MIN_L ? n : L)); setPlaying(true); }}>
+              <button className="icon-button" type="button" aria-label={t('重置')} onClick={reset}><RotateCcw size={16} /></button>
+              <button className="icon-button" type="button" aria-label={t('上一候选')} disabled={L >= n} onClick={() => { setPlaying(false); setL(L + 1); }}><SkipBack size={17} /></button>
+              <button className="play-button" type="button" aria-label={playing ? t('暂停遍历') : t('自动遍历')} onClick={() => { if (playing) { setPlaying(false); return; } if (L <= MIN_L) setL(n); setChecked(judgeAlignment(pattern, L <= MIN_L ? n : L)); setPlaying(true); }}>
                 {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
               </button>
-              <button className="icon-button" type="button" aria-label="下一候选" disabled={L <= MIN_L} onClick={() => { setPlaying(false); setL(L - 1); }}><SkipForward size={17} /></button>
+              <button className="icon-button" type="button" aria-label={t('下一候选')} disabled={L <= MIN_L} onClick={() => { setPlaying(false); setL(L - 1); }}><SkipForward size={17} /></button>
             </div>
             <div className="align-transport-right">
-              <select className="speed-select" aria-label="速度" value={rate} onChange={(event) => setRate(Number(event.target.value))}>
+              <select className="speed-select" aria-label={t('速度')} value={rate} onChange={(event) => setRate(Number(event.target.value))}>
                 {[0.5, 1, 1.5, 2].map((value) => <option key={value} value={value}>{value}×</option>)}
               </select>
             </div>
@@ -738,13 +768,13 @@ export default function AlignmentLab({ active = true }) {
           )}
 
           <footer className="align-rules">
-            {alignData.rules.map((rule) => <p key={rule}>{rule}</p>)}
+            {(en ? alignData.rulesEn : alignData.rules).map((rule) => <p key={rule}>{rule}</p>)}
           </footer>
         </InkCard>
 
         <Splitter
           orientation="vertical"
-          label="调整实验台与右栏的宽度"
+          label={t('调整实验台与右栏的宽度')}
           onStart={() => { sideRatioStartRef.current = sideWidth / viewportWidth; }}
           onDrag={(delta) => {
             const startPx = sideWidthOf(sideRatioStartRef.current, viewportWidth);
@@ -766,49 +796,49 @@ export default function AlignmentLab({ active = true }) {
             : undefined}
         >
           {guide === 'task' ? (
-            <InkCard className="align-panel align-task" aria-label="引导任务">
+            <InkCard className="align-panel align-task" aria-label={t('引导任务')}>
               <header className="panel-header">
                 <div className="panel-title">
-                  <Search size={15} />引导
-                  <button className="secondary-button align-task-skip" type="button" onClick={finishGuide}>跳过引导</button>
+                  <Search size={15} />{t('引导')}
+                  <button className="secondary-button align-task-skip" type="button" onClick={finishGuide}>{t('跳过引导')}</button>
                 </div>
-                <span className="panel-note">任务 {guideStep + 1} / {GUIDE_TASKS.length}</span>
+                <span className="panel-note">{en ? 'Task' : '任务'} {guideStep + 1} / {GUIDE_TASKS.length}</span>
               </header>
               <InkRule seed={43} />
               <div className="align-panel-body">
-                <p className="align-hint">示例串 <b className="is-mono">{GUIDE_TEXT}</b></p>
+                <p className="align-hint">{t('示例串')} <b className="is-mono">{GUIDE_TEXT}</b></p>
                 {taskDone ? (
-                  <p className="align-guess-result is-right"><Check size={13} /> 本步完成</p>
+                  <p className="align-guess-result is-right"><Check size={13} /> {t('本步完成')}</p>
                 ) : (
                   <>
-                    <h3 className="align-task-title">{GUIDE_TASKS[guideStep].title}</h3>
-                    <p className="align-hint">{GUIDE_TASKS[guideStep].prompt}</p>
-                    {guideStep === 0 && pickError && <p className="align-hint is-warn">{pickError}</p>}
-                    {guideError && <p className="align-hint is-warn">{guideError}</p>}
-                    {guideStep > 0 && <p className="align-hint">当前 L = <b>{L}</b> / {n}</p>}
+                    <h3 className="align-task-title">{t(GUIDE_TASKS[guideStep].title)}</h3>
+                    <p className="align-hint">{t(GUIDE_TASKS[guideStep].prompt)}</p>
+                    {guideStep === 0 && pickError && <p className="align-hint is-warn">{say(pickError)}</p>}
+                    {guideError && <p className="align-hint is-warn">{say(guideError)}</p>}
+                    {guideStep > 0 && <p className="align-hint">{en ? 'Current L =' : '当前 L ='} <b>{L}</b> / {n}</p>}
                   </>
                 )}
-                {taskDone && <p className="align-hint">{GUIDE_TASKS[guideStep].done}</p>}
+                {taskDone && <p className="align-hint">{t(GUIDE_TASKS[guideStep].done)}</p>}
                 <div className="align-actions">
                   <button className="primary-button" type="button" disabled={!taskDone} onClick={nextTask}>
-                    {guideStep === GUIDE_TASKS.length - 1 ? '进入实验台' : '下一步'}
+                    {t(guideStep === GUIDE_TASKS.length - 1 ? '进入实验台' : '下一步')}
                   </button>
                 </div>
               </div>
             </InkCard>
           ) : (
-          <InkCard className="align-panel align-strings" aria-label="输入">
+          <InkCard className="align-panel align-strings" aria-label={t('输入')}>
             <header className="panel-header">
-              <div className="panel-title"><Search size={15} />输入</div>
-              <span className="panel-note">{guideActive ? '引导固定用例' : presetLabel}</span>
+              <div className="panel-title"><Search size={15} />{t('输入')}</div>
+              <span className="panel-note">{guideActive ? t('引导固定用例') : presetLabel}</span>
             </header>
             <InkRule seed={31} />
             <div className="align-panel-body">
               {guideActive ? (
                 <div className="align-guide-example">
-                  <span>引导示例</span>
+                  <span>{t('引导示例')}</span>
                   <strong>{GUIDE_TEXT}</strong>
-                  <small>固定用例；结束引导后可切换预设或自定义</small>
+                  <small>{t('固定用例；结束引导后可切换预设或自定义')}</small>
                 </div>
               ) : (
                 <>
@@ -819,8 +849,8 @@ export default function AlignmentLab({ active = true }) {
                     maxLength={CUSTOM_LIMIT.max}
                     autoCapitalize="characters"
                     spellCheck={false}
-                    placeholder={`${CUSTOM_LIMIT.min}–${CUSTOM_LIMIT.max} 个大写字母，输入后点应用`}
-                    aria-label="自定义字符串"
+                    placeholder={en ? `${CUSTOM_LIMIT.min}–${CUSTOM_LIMIT.max} uppercase letters, then Apply` : `${CUSTOM_LIMIT.min}–${CUSTOM_LIMIT.max} 个大写字母，输入后点应用`}
+                    aria-label={t('自定义字符串')}
                     onChange={(event) => setCustomInput(event.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
                     onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); applyCustom(); } }}
                   />
@@ -828,97 +858,97 @@ export default function AlignmentLab({ active = true }) {
                     <button
                       className="icon-button roll-button"
                       type="button"
-                      aria-label="随机生成一个带相等前后缀的字符串"
-                      title="随机生成一个带相等前后缀的字符串"
+                      aria-label={t('随机生成一个带相等前后缀的字符串')}
+                      title={t('随机生成一个带相等前后缀的字符串')}
                       onClick={randomString}
                     ><Dices size={16} /></button>
-                    <button className="primary-button apply-button" type="button" onClick={applyCustom}><Check size={14} />应用</button>
+                    <button className="primary-button apply-button" type="button" onClick={applyCustom}><Check size={14} />{t('应用')}</button>
                   </div>
                   <div className="config-divider" />
                   <div className="field-group scenario-group">
-                    <span className="field-label">情景预选</span>
-                    <div className="preset-list" role="group" aria-label="情景预选">
+                    <span className="field-label">{t('情景预选')}</span>
+                    <div className="preset-list" role="group" aria-label={t('情景预选')}>
                       {alignData.presets.map((item) => (
                         <button
                           key={item.id}
                           type="button"
                           className={`preset-button ${item.id === presetId ? 'is-active' : ''}`}
                           aria-pressed={item.id === presetId}
-                          title={item.note}
+                          title={en ? item.noteEn : item.note}
                           onClick={() => switchPreset(item.id)}
                         >{item.label}</button>
                       ))}
                     </div>
                   </div>
                   {customError
-                    ? <p className="field-help is-error" role="alert">{customError}</p>
-                    : <p className="field-help">{isCustom ? '自定义字符串已生效。' : preset.note}</p>}
+                    ? <p className="field-help is-error" role="alert">{say(customError)}</p>
+                    : <p className="field-help">{isCustom ? t('自定义字符串已生效。') : (en ? preset.noteEn : preset.note)}</p>}
                 </>
               )}
             </div>
           </InkCard>
           )}
 
-          <Splitter label="调整第一张卡与判定卡的高度" onStart={beginSideDrag} onDrag={dragSide(0)} onEnd={endSideDrag} />
+          <Splitter label={t('调整第一张卡与判定卡的高度')} onStart={beginSideDrag} onDrag={dragSide(0)} onEnd={endSideDrag} />
 
-          <InkCard className="align-panel" aria-label="判定结果">
-            <header className="panel-header"><div className="panel-title"><Search size={15} />判定</div><span className="panel-note">{presetLabel}</span></header>
+          <InkCard className="align-panel" aria-label={t('判定结果')}>
+            <header className="panel-header"><div className="panel-title"><Search size={15} />{t('判定')}</div><span className="panel-note">{presetLabel}</span></header>
             <InkRule seed={67} />
             <div className="align-panel-body">
               <div className="align-factline">
                 <span>L <b>{L}</b></span>
-                <span>前缀 <b className="is-mono">{live?.prefix}</b></span>
-                <span>后缀 <b className="is-mono">{live?.suffix}</b></span>
+                <span>{t('前缀')} <b className="is-mono">{live?.prefix}</b></span>
+                <span>{t('后缀')} <b className="is-mono">{live?.suffix}</b></span>
               </div>
 
               {verdict ? (
                 <>
                   <div className={`align-verdict ${verdict.valid ? 'is-valid' : 'is-invalid'}`}>
                     <p className="align-verdict-title">
-                      {verdict.valid ? <><Check size={14} />合法对齐</> : <><CornerDownLeft size={14} />不合法</>}
+                      {verdict.valid ? <><Check size={14} />{t('合法对齐')}</> : <><CornerDownLeft size={14} />{t('不合法')}</>}
                     </p>
                     <ul>
-                      {!verdict.equal && <li>第 {verdict.firstDiff + 1} 个字符不同：{verdict.compared[verdict.firstDiff].a} ≠ {verdict.compared[verdict.firstDiff].b}</li>}
-                      {verdict.equal && !verdict.proper && <li>前后缀相等，但覆盖整串，不是<b>真</b>前后缀</li>}
-                      {verdict.valid && <li>{verdict.prefix} 既是前缀又是后缀，可复用 {verdict.L} 个字符</li>}
+                      {!verdict.equal && <li>{en ? `Character ${verdict.firstDiff + 1} differs: ` : `第 ${verdict.firstDiff + 1} 个字符不同：`}{verdict.compared[verdict.firstDiff].a} ≠ {verdict.compared[verdict.firstDiff].b}</li>}
+                      {verdict.equal && !verdict.proper && <li>{en ? <>Prefix and suffix match, but they cover the whole string: not a <b>proper</b> border</> : <>前后缀相等，但覆盖整串，不是<b>真</b>前后缀</>}</li>}
+                      {verdict.valid && <li>{en ? `${verdict.prefix} is both prefix and suffix; ${verdict.L} characters are reusable` : `${verdict.prefix} 既是前缀又是后缀，可复用 ${verdict.L} 个字符`}</li>}
                     </ul>
                   </div>
                   {guess !== null && (
                     <p className={`align-guess-result ${guess === verdict.valid ? 'is-right' : 'is-wrong'}`}>
-                      {guess === verdict.valid ? '判断正确' : '判断错误'}
-                      {judged.total > 0 && <span>（累计 {judged.right} / {judged.total}）</span>}
+                      {guess === verdict.valid ? t('判断正确') : t('判断错误')}
+                      {judged.total > 0 && <span>{en ? <> ({judged.right} / {judged.total} so far)</> : <>（累计 {judged.right} / {judged.total}）</>}</span>}
                     </p>
                   )}
                   <div className="align-actions">
-                    <button className="secondary-button" type="button" onClick={() => { setChecked(null); setGuess(null); }}>重新判断</button>
+                    <button className="secondary-button" type="button" onClick={() => { setChecked(null); setGuess(null); }}>{t('重新判断')}</button>
                   </div>
                 </>
               ) : (
                 <>
                   <div className="align-guess">
-                    <p className="align-guess-title">先判断：这算合法的相等真前后缀吗？</p>
+                    <p className="align-guess-title">{t('先判断：这算合法的相等真前后缀吗？')}</p>
                     <div className="align-guess-actions">
-                      <button type="button" className={`align-guess-btn ${guess === true ? 'is-picked is-valid' : ''}`} aria-pressed={guess === true} onClick={() => setGuess(true)}>合法</button>
-                      <button type="button" className={`align-guess-btn ${guess === false ? 'is-picked is-invalid' : ''}`} aria-pressed={guess === false} onClick={() => setGuess(false)}>不合法</button>
+                      <button type="button" className={`align-guess-btn ${guess === true ? 'is-picked is-valid' : ''}`} aria-pressed={guess === true} onClick={() => setGuess(true)}>{t('合法')}</button>
+                      <button type="button" className={`align-guess-btn ${guess === false ? 'is-picked is-invalid' : ''}`} aria-pressed={guess === false} onClick={() => setGuess(false)}>{t('不合法')}</button>
                     </div>
                   </div>
                   <div className="align-actions">
-                    <button className="primary-button" type="button" onClick={checkNow}>检查此对齐</button>
+                    <button className="primary-button" type="button" onClick={checkNow}>{t('检查此对齐')}</button>
                   </div>
                 </>
               )}
             </div>
           </InkCard>
 
-          <Splitter label="调整判定与候选表的高度" onStart={beginSideDrag} onDrag={dragSide(sideIds.indexOf('judge'))} onEnd={endSideDrag} />
+          <Splitter label={t('调整判定与候选表的高度')} onStart={beginSideDrag} onDrag={dragSide(sideIds.indexOf('judge'))} onEnd={endSideDrag} />
 
-          <InkCard className="align-panel align-cands-panel" aria-label="候选表">
-            <header className="panel-header"><div className="panel-title"><CornerDownLeft size={15} />候选表</div><span className="panel-note">{candidates.length} 条 · 合法 {validCandidates.length}</span></header>
+          <InkCard className="align-panel align-cands-panel" aria-label={t('候选表')}>
+            <header className="panel-header"><div className="panel-title"><CornerDownLeft size={15} />{t('候选表')}</div><span className="panel-note">{en ? `${candidates.length} rows · ${validCandidates.length} valid` : `${candidates.length} 条 · 合法 ${validCandidates.length}`}</span></header>
             <InkRule seed={71} />
             <div className="align-panel-body">
               {candidates.length ? (
                 <table className="align-cands">
-                  <thead><tr><th>长度</th><th>前缀</th><th>后缀</th><th>结果</th></tr></thead>
+                  <thead><tr><th>{t('长度')}</th><th>{t('前缀')}</th><th>{t('后缀')}</th><th>{t('结果')}</th></tr></thead>
                   <tbody>
                     {candidates.map((item) => (
                       <tr key={item.L} className={`${chosen === item.L ? 'is-chosen' : ''} ${item.valid === false ? 'is-invalid' : ''}`}>
@@ -930,10 +960,10 @@ export default function AlignmentLab({ active = true }) {
                     ))}
                   </tbody>
                 </table>
-              ) : <p className="align-hint">检查过的对齐会记在这里。</p>}
+              ) : <p className="align-hint">{t('检查过的对齐会记在这里。')}</p>}
             </div>
             <div className="align-panel-foot">
-              {chooseError && <p className="align-hint is-warn">{chooseError}</p>}
+              {chooseError && <p className="align-hint is-warn">{say(chooseError)}</p>}
               <div className="align-actions">
                 <button
                   className="primary-button"
@@ -941,16 +971,16 @@ export default function AlignmentLab({ active = true }) {
                   disabled={!best || chosen === best.L || (guide === 'task' && guideStep === 3 && validCandidates.length < 2)}
                   onClick={choose}
                 >
-                  选中最长{best ? `（${best.L}）` : ''}
+                  {en ? 'Choose longest' : '选中最长'}{best ? (en ? ` (${best.L})` : `（${best.L}）`) : ''}
                 </button>
               </div>
             </div>
           </InkCard>
 
-          <Splitter label="调整候选表与 next 卡的高度" onStart={beginSideDrag} onDrag={dragSide(sideIds.indexOf('cands'))} onEnd={endSideDrag} />
+          <Splitter label={t('调整候选表与 next 卡的高度')} onStart={beginSideDrag} onDrag={dragSide(sideIds.indexOf('cands'))} onEnd={endSideDrag} />
 
-          <InkCard className="align-panel" aria-label="next 数组">
-            <header className="panel-header"><div className="panel-title"><ArrowRight size={15} />next 数组</div><span className="panel-note">j = 0…n</span></header>
+          <InkCard className="align-panel" aria-label={t('next 数组')}>
+            <header className="panel-header"><div className="panel-title"><ArrowRight size={15} />{t('next 数组')}</div><span className="panel-note">j = 0…n</span></header>
             <InkRule seed={83} />
             <div className="align-panel-body">
               <div className="next-row">
@@ -967,8 +997,10 @@ export default function AlignmentLab({ active = true }) {
               </div>
               <p className="align-hint">
                 {chosen === null
-                  ? `next[j] = p[0..j-1] 的 border。`
-                  : `next[${n}] = ${chosen}：匹配到第 ${n} 位失配时，模式串回退到下标 ${chosen} 继续比较。`}
+                  ? (en ? 'next[j] = the border of p[0..j-1].' : `next[j] = p[0..j-1] 的 border。`)
+                  : (en
+                    ? `next[${n}] = ${chosen}: on a mismatch at index ${n} the pattern falls back to index ${chosen} and keeps comparing.`
+                    : `next[${n}] = ${chosen}：匹配到第 ${n} 位失配时，模式串回退到下标 ${chosen} 继续比较。`)}
               </p>
             </div>
           </InkCard>
@@ -978,13 +1010,17 @@ export default function AlignmentLab({ active = true }) {
       {askGuide && (
         <div className="align-modal" role="dialog" aria-modal="true" aria-labelledby="align-modal-title">
           <div className="align-modal-card">
-            <button className="align-modal-close" type="button" aria-label="关闭引导提示" onClick={declineGuide}>×</button>
-            <p className="align-modal-eyebrow">第一次来？</p>
-            <h2 id="align-modal-title">要不要先看引导？</h2>
-            <p className="align-modal-text">引导固定用 <b>ABABAB</b> 带你走四步：认位置 → 找到合法重叠 → 排除整串 → 选最长，大约 1 分钟。结束后才解锁预选与自定义字符串。</p>
+            <button className="align-modal-close" type="button" aria-label={t('关闭引导提示')} onClick={declineGuide}>×</button>
+            <p className="align-modal-eyebrow">{t('第一次来？')}</p>
+            <h2 id="align-modal-title">{t('要不要先看引导？')}</h2>
+            <p className="align-modal-text">
+              {en
+                ? <>The guide walks four steps on <b>ABABAB</b>: find the position → find a valid overlap → exclude the whole string → pick the longest, in about a minute. Presets and custom strings unlock afterwards.</>
+                : <>引导固定用 <b>ABABAB</b> 带你走四步：认位置 → 找到合法重叠 → 排除整串 → 选最长，大约 1 分钟。结束后才解锁预选与自定义字符串。</>}
+            </p>
             <div className="align-modal-actions">
-              <button className="primary-button" type="button" autoFocus onClick={acceptGuide}>开始引导</button>
-              <button className="secondary-button" type="button" onClick={declineGuide}>先自己试试</button>
+              <button className="primary-button" type="button" autoFocus onClick={acceptGuide}>{t('开始引导')}</button>
+              <button className="secondary-button" type="button" onClick={declineGuide}>{t('先自己试试')}</button>
             </div>
           </div>
         </div>

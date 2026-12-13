@@ -127,7 +127,7 @@
     },
     "footerByPage": {
       "d1": { "label": "时间复杂度", "labelEn": "Time complexity", "value": "O(n + m)", "note": "文本指针 i 始终向前", "noteEn": "The text pointer i only moves forward" },
-      "d2": { "label": "判定标准", "labelEn": "Rule", "value": "前缀 = 后缀", "note": "只有最长真前后缀才写进 next", "noteEn": "Only the longest proper border goes into next" },
+      "d2": { "label": "判定标准", "labelEn": "Rule", "value": "前缀 = 后缀", "valueEn": "prefix = suffix", "note": "只有最长真前后缀才写进 next", "noteEn": "Only the longest proper border goes into next" },
       "d3": { "label": "时间复杂度", "labelEn": "Time complexity", "value": "KMP O(n + m)", "note": "朴素最坏 O(n·m)，i 会回退", "noteEn": "Naive is O(n·m) in the worst case because i moves back" }
     }
   },

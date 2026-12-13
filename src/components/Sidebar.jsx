@@ -70,7 +70,7 @@ export default function Sidebar({ lesson, page, explaining, selectedSection, ope
       </nav>
 
       <footer className="lesson-sidebar-footer">
-        <span>{en ? footer.labelEn : footer.label}</span><strong>{footer.value}</strong>
+        <span>{en ? footer.labelEn : footer.label}</span><strong>{en && footer.valueEn ? footer.valueEn : footer.value}</strong>
         <p>{en ? footer.noteEn : footer.note}</p>
       </footer>
     </aside>
