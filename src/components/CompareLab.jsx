@@ -95,9 +95,11 @@ function Column({ side, state, text, pattern, lps, en, driven = false, phase = n
   const align = Math.max(0, state.align);
   const matched = state.matched;
   const active = !state.done;
-  /* 悬停某一格时，把「将复用的模式前缀」和「文本后缀」一起点亮 */
+  /* 悬停某一格时：要复用的模式前缀与文本后缀用中性色圈出来，
+     「这一格能不能选」只标在悬停的那一格上——别把已匹配的绿色整片染红 */
   const previewed = previewK !== null;
-  const previewClass = previewed ? (previewValid ? 'is-preview' : 'is-preview-bad') : '';
+  const previewClass = 'is-preview';
+  const verdictClass = previewed ? (previewValid ? 'is-verdict-ok' : 'is-verdict-bad') : '';
   const suffixStart = previewed ? state.i - previewK : 0;
 
   /* 比较带按卡片宽度自动缩放：短串不缩成一撮，长串也不撑破卡片 */
@@ -209,7 +211,7 @@ function Column({ side, state, text, pattern, lps, en, driven = false, phase = n
                   return (
                     <span
                       key={`p-${index}`}
-                      className={`cmp-cell ${index < matched ? 'is-matched' : ''} ${current ? 'is-current' : ''} ${bad && badReady ? 'is-bad' : ''} ${canPick ? 'is-pickable' : ''} ${previewed && index < previewK ? previewClass : ''}`}
+                      className={`cmp-cell ${index < matched ? 'is-matched' : ''} ${current ? 'is-current' : ''} ${bad && badReady ? 'is-bad' : ''} ${canPick ? 'is-pickable' : ''} ${previewed && index < previewK ? previewClass : ''} ${previewed && index === previewK ? verdictClass : ''}`}
                       role={canPick ? 'button' : undefined}
                       tabIndex={canPick ? 0 : undefined}
                       aria-label={canPick ? (en ? `Restart KMP from pattern cell ${index}` : `回退到模式串第 ${index} 格`) : undefined}

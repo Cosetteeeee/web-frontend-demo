@@ -635,7 +635,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* 轮到用户选回退点时，把模式串整条圈出来 */
 .cmp-row--pattern.is-picking { outline: 2px dashed rgb(75 146 126 / .45); outline-offset: 7px; border-radius: 10px; }
 .cmp-cell.is-pickable { cursor: pointer; }
-.cmp-cell.is-pickable:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+/* 悬停反馈只改描边颜色：接管时可选格本身就是已匹配的绿格，改填充会把绿色顶掉；
+   内描边留给 is-verdict-ok / is-verdict-bad，免得两套高亮叠在一起 */
+.cmp-cell.is-pickable:hover { border-color: var(--accent); }
+.cmp-cell.is-pickable:hover:not(.is-matched) { background: var(--accent-soft); color: var(--accent); }
+.cmp-cell.is-pickable:hover.is-verdict-bad { border-color: var(--danger); }
 .cmp-note { margin: 0; color: #8a5b12; font-size: 11px; line-height: 1.55; }
 .cmp-note.is-warn { padding: 6px 8px; border-radius: 7px; background: #fbf0dc; color: #8a5b12; }
 .cmp-note.is-error { padding: 6px 8px; border-radius: 7px; background: #fdf1f0; color: var(--danger); }
@@ -645,9 +649,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .cmp-drive-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; color: var(--muted-foreground); font-size: 11.5px; }
 .cmp-drive-summary b { color: var(--ink); }
 .cmp-best { margin-left: auto; color: var(--accent); font-weight: 600; }
-/* 悬停回退格：把将复用的前缀与文本后缀一起点亮 */
-.cmp-cell.is-preview { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.cmp-cell.is-preview-bad { border-color: var(--danger); background: #fdf1f2; color: var(--danger); }
+/* 悬停回退格：要复用的那一段只加中性内描边（说明"这几格会被复用"），
+   已匹配的绿色填充原样保留；能不能选只标在悬停的那一格里，红色不会铺满两行 */
+.cmp-cell.is-preview { box-shadow: inset 0 0 0 2px rgb(120 113 105 / .38); }
+.cmp-cell.is-preview:not(.is-matched) { background: #f4f3f1; }
+.cmp-cell.is-verdict-ok { border-color: var(--accent); box-shadow: inset 0 0 0 2px rgb(75 146 126 / .6); }
+.cmp-cell.is-verdict-bad { border-color: var(--danger); box-shadow: inset 0 0 0 2px rgb(200 96 101 / .6); }
 .cmp-preview { margin: 0; color: var(--muted-foreground); font-size: 11px; line-height: 1.55; }
 .cmp-preview.is-ok { color: var(--accent); }
 .cmp-preview.is-bad { color: var(--danger); }
