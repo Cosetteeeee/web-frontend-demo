@@ -1,7 +1,7 @@
 {
   "title": "匹配与回退",
   "titleEn": "Matching and fallback",
-  "lead": "同一组主串与模式串左右对照：朴素匹配每次失配把起点右移一格、主串指针退回；KMP 复用相等前后缀，只回退 j，i 始终向前。",
+  "lead": "同一组串左右对照：朴素每次失配把起点右移一格、i 会回退；KMP 复用相等前后缀，只回退 j，i 始终向前。",
   "leadEn": "The same text and pattern side by side: naive matching shifts the start by one cell after every mismatch and moves the text pointer back; KMP reuses the border, only pulling j back while i keeps moving forward.",
   "presets": [
     {
@@ -30,6 +30,15 @@
       "pattern": "ABABAC",
       "note": "重叠密集但始终差一个字符，两侧都返回 -1。",
       "noteEn": "Overlaps everywhere but never a full match; both sides return -1."
+    },
+    {
+      "id": "trap",
+      "label": "漏匹配陷阱",
+      "labelEn": "Missed-match trap",
+      "text": "ABABABC",
+      "pattern": "ABABC",
+      "note": "接管模式下，i = 4 失配时若回退到 0，会跳过从 text[2] 开始的唯一匹配。",
+      "noteEn": "In drive mode, falling back to 0 at the i = 4 mismatch skips the only match, which starts at text[2]."
     }
   ],
   "rules": [

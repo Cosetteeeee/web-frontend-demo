@@ -51,12 +51,12 @@
       {
         "id": "lps",
         "label": "构造 LPS 表",
-        "description": "找到最长相等真前后缀",
+        "description": "逐帧播放 + 小测：看懂边界表怎么长出来",
         "page": "d1",
         "href": "./d1.html",
         "order": 1,
         "labelEn": "Build the LPS table",
-        "descriptionEn": "Find the longest proper prefix that is also a suffix"
+        "descriptionEn": "Frame-by-frame playback plus a quick quiz: watch the LPS table grow"
       }
     ],
     "concepts": [
@@ -81,22 +81,22 @@
       {
         "id": "align",
         "label": "对齐实验",
-        "description": "拖动字符条，选出最长相等真前后缀",
+        "description": "四步引导 + 拖拽字符条：亲手对上最长真前后缀",
         "page": "d2",
         "href": "./d2.html",
         "order": 2,
         "labelEn": "Alignment lab",
-        "descriptionEn": "Drag two strips to find the longest proper border"
+        "descriptionEn": "A four-step guide with draggable strips: align the longest border yourself"
       },
       {
         "id": "compare",
         "label": "匹配与回退",
-        "description": "朴素与 KMP 同一失配位置的两种处理",
+        "description": "朴素/KMP 左右对照，或接管 KMP 自己选回退点",
         "page": "d3",
         "href": "./d3.html",
         "order": 3,
         "labelEn": "Matching and fallback",
-        "descriptionEn": "Naive vs KMP at the same mismatch"
+        "descriptionEn": "Naive vs KMP side by side, or take over KMP and pick the fallback yourself"
       }
     ],
     "conceptsEn": [
@@ -105,7 +105,31 @@
       "How fallback works",
       "Correct vs buggy variant"
     ],
-    "taglineEn": "From prefix borders to linear matching"
+    "taglineEn": "From prefix borders to linear matching",
+    "notesByPage": {
+      "d1": [
+        { "title": "为什么需要 KMP", "titleEn": "Why KMP is needed", "section": 0 },
+        { "title": "LPS 表长什么样", "titleEn": "What the LPS table looks like", "section": 2 },
+        { "title": "逐步演示怎么看", "titleEn": "How to read the step-by-step demo", "section": 4 },
+        { "title": "错误变体：回退后又前进 i", "titleEn": "Buggy variant: fallback then advance i", "section": 5 }
+      ],
+      "d2": [
+        { "title": "真前后缀怎么判定", "titleEn": "How to tell a proper border", "section": 2 },
+        { "title": "为什么只保留最长", "titleEn": "Why only the longest border is kept", "section": 3 },
+        { "title": "边界情况", "titleEn": "Edge cases", "section": 6 }
+      ],
+      "d3": [
+        { "title": "为什么需要 KMP", "titleEn": "Why KMP is needed", "section": 0 },
+        { "title": "保留字符 ≠ 移动格数", "titleEn": "Kept characters are not shift cells", "section": 3 },
+        { "title": "错误变体：回退后又前进 i", "titleEn": "Buggy variant: fallback then advance i", "section": 5 },
+        { "title": "边界情况", "titleEn": "Edge cases", "section": 6 }
+      ]
+    },
+    "footerByPage": {
+      "d1": { "label": "时间复杂度", "labelEn": "Time complexity", "value": "O(n + m)", "note": "文本指针 i 始终向前", "noteEn": "The text pointer i only moves forward" },
+      "d2": { "label": "判定标准", "labelEn": "Rule", "value": "前缀 = 后缀", "note": "只有最长真前后缀才写进 next", "noteEn": "Only the longest proper border goes into next" },
+      "d3": { "label": "时间复杂度", "labelEn": "Time complexity", "value": "KMP O(n + m)", "note": "朴素最坏 O(n·m)，i 会回退", "noteEn": "Naive is O(n·m) in the worst case because i moves back" }
+    }
   },
   "explanation": [
     {

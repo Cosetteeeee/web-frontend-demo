@@ -13,6 +13,7 @@ import LogPanel from '../components/LogPanel.jsx';
 import { translate } from '../i18n.js';
 import { usePrefs } from '../prefs.js';
 import Splitter from '../components/Splitter.jsx';
+import { clampSideRatio, sideWidthOf, storedSideRatio } from '../components/sideWidth.js';
 import lessonData from '../../data/d1.json';
 
 const STORAGE = {
@@ -20,28 +21,8 @@ const STORAGE = {
   language: 'kmp:language',
   rate: 'kmp:playback-rate',
   inspectorRatio: 'kmp:inspector-ratio',
+  frame: 'kmp:frame',
 };
-
-/* 右栏宽度按视口比例保存：默认 23.5%，最宽 38%，下限 300px */
-const INSPECTOR_MIN_PX = 300;
-const INSPECTOR_MAX_RATIO = 0.38;
-const INSPECTOR_DEFAULT_RATIO = 0.235;
-
-function clampInspectorRatio(ratio, viewportWidth) {
-  const low = Math.min(INSPECTOR_MIN_PX / viewportWidth, INSPECTOR_MAX_RATIO);
-  return Math.min(Math.max(ratio, low), INSPECTOR_MAX_RATIO);
-}
-
-function inspectorWidthOf(ratio, viewportWidth) {
-  const max = Math.max(INSPECTOR_MIN_PX, Math.round(viewportWidth * INSPECTOR_MAX_RATIO));
-  return Math.round(Math.min(Math.max(clampInspectorRatio(ratio, viewportWidth) * viewportWidth, INSPECTOR_MIN_PX), max));
-}
-
-function storedInspectorRatio() {
-  const saved = Number(localStorage.getItem(STORAGE.inspectorRatio));
-  if (Number.isFinite(saved) && saved > 0) return Math.min(Math.max(saved, 0.12), INSPECTOR_MAX_RATIO);
-  return INSPECTOR_DEFAULT_RATIO;
-}
 
 function storedConfig(fallback) {
   try {
@@ -58,18 +39,22 @@ export default function LpsPage({ active = true }) {
 
   const [config, setConfig] = useState(() => storedConfig(lessonData.defaultConfig));
   const [frame, setFrame] = useState(0);
+  const frameRef = useRef(0);
+  frameRef.current = frame;
+  const configKeyRef = useRef('');
+  configKeyRef.current = config ? `${config.text}|${config.pattern}|${config.mode}` : '';
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(() => Number(localStorage.getItem(STORAGE.rate)) || 1);
   const [language, setLanguage] = useState(() => localStorage.getItem(STORAGE.language) || 'python');
   const [logs, setLogs] = useState([]);
   const [quiz, setQuiz] = useState(null);
-  const [inspectorRatio, setInspectorRatio] = useState(storedInspectorRatio);
+  const [inspectorRatio, setInspectorRatio] = useState(() => storedSideRatio(STORAGE.inspectorRatio));
   const [resizing, setResizing] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const ratioStartRef = useRef(inspectorRatio);
   const ratioRef = useRef(inspectorRatio);
   ratioRef.current = inspectorRatio;
-  const inspectorWidth = inspectorWidthOf(inspectorRatio, viewportWidth);
+  const inspectorWidth = sideWidthOf(inspectorRatio, viewportWidth);
   const playerRef = useRef(null);
   const quizOriginRef = useRef(null);
   const logTimelineRef = useRef(null);
@@ -115,13 +100,35 @@ export default function LpsPage({ active = true }) {
     playerRef.current?.pause();
   }, []);
 
+  /* 同标签页内换页再回来：停在上次的帧；换了输入（configKey 不同）才回到开头 */
   useEffect(() => {
     if (!timeline) return;
+    let start = 0;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(STORAGE.frame) || 'null');
+      if (saved && saved.key === configKeyRef.current && Number.isFinite(saved.frame)) start = saved.frame;
+    } catch { /* 隐私模式下忽略 */ }
+    const bounded = Math.max(0, Math.min(timeline.totalFrames - 1, start));
     playerRef.current?.pause();
-    playerRef.current?.seekTo(0);
-    setFrame(0);
+    playerRef.current?.seekTo(bounded);
+    setFrame(bounded);
     setIsPlaying(false);
   }, [timeline]);
+
+  useEffect(() => {
+    const save = () => {
+      try {
+        sessionStorage.setItem(STORAGE.frame, JSON.stringify({ key: configKeyRef.current, frame: frameRef.current }));
+      } catch { /* 隐私模式下忽略 */ }
+    };
+    window.addEventListener('pagehide', save);
+    const onHidden = () => { if (document.hidden) save(); };
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      window.removeEventListener('pagehide', save);
+      document.removeEventListener('visibilitychange', onHidden);
+    };
+  }, []);
 
   useEffect(() => {
     if (!timeline || !currentStep) return;
@@ -326,8 +333,8 @@ export default function LpsPage({ active = true }) {
         label={t('调整动画区与右栏的宽度')}
         onStart={() => { ratioStartRef.current = inspectorRatio; setResizing(true); }}
         onDrag={(delta) => {
-          const startPx = inspectorWidthOf(ratioStartRef.current, viewportWidth);
-          const next = clampInspectorRatio((startPx - delta) / viewportWidth, viewportWidth);
+          const startPx = sideWidthOf(ratioStartRef.current, viewportWidth);
+          const next = clampSideRatio((startPx - delta) / viewportWidth, viewportWidth);
           ratioRef.current = next;
           setInspectorRatio(next);
         }}

@@ -138,7 +138,8 @@ export function buildCompare(text, pattern) {
   const lps = lpsOf(pattern);
   const naive = naiveTrace(text, pattern);
   const kmp = kmpTrace(text, pattern, lps);
-  const total = Math.max(naive.steps.length, kmp.steps.length, 1);
+  /* 末尾多留一帧：让两侧都落到 final（最后一格也变绿、状态改成“匹配成功”），否则最后一帧永远停在“当前比较” */
+  const total = Math.max(naive.steps.length, kmp.steps.length, 1) + 1;
   const frames = [];
   for (let index = 0; index < total; index += 1) {
     frames.push({ index, naive: stateAt(naive, index), kmp: stateAt(kmp, index) });

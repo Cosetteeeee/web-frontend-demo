@@ -8,6 +8,15 @@ export default function Sidebar({ lesson, page, explaining, selectedSection, ope
   const en = prefs.lang === 'en';
   const t = (text) => translate(text, prefs.lang);
   /* order 决定展示顺序：01 构造 LPS 表、02 对齐实验、03 匹配与回退。 */
+  const notes = lesson.sidebar.notesByPage?.[page]
+    || lesson.sidebar.concepts.map((concept, index) => ({ ...concept, titleEn: lesson.sidebar.conceptsEn?.[index] }));
+  const footer = lesson.sidebar.footerByPage?.[page] || {
+    label: '时间复杂度',
+    labelEn: 'Time complexity',
+    value: 'O(n + m)',
+    note: '文本指针 i 始终向前',
+    noteEn: 'The text pointer i only moves forward',
+  };
   const entries = [
     ...lesson.sidebar.stages.map((stage) => ({ ...stage, kind: 'page' })),
     ...(lesson.sidebar.path || []).map((item) => ({ ...item, kind: 'page' })),
@@ -16,7 +25,6 @@ export default function Sidebar({ lesson, page, explaining, selectedSection, ope
   return (
     <aside className={`course-sidebar ${open ? 'is-open' : ''}`} aria-label={t('KMP 本课导航')}>
       <header className="lesson-sidebar-header">
-        <div className="lesson-sidebar-kicker"><span className="lesson-badge">K</span><span>{t('交互式课程')}</span></div>
         <h2>{en && lesson.titleEn ? lesson.titleEn : lesson.title}</h2>
         <p>{en && lesson.sidebar.taglineEn ? lesson.sidebar.taglineEn : lesson.sidebar.tagline}</p>
         <button className="icon-button sidebar-close" type="button" aria-label={t('关闭本课导航')} onClick={onClose}><X size={15} /></button>
@@ -48,12 +56,12 @@ export default function Sidebar({ lesson, page, explaining, selectedSection, ope
         <section className="lesson-nav-section" aria-labelledby="concept-notes-heading">
           <h3 className="lesson-nav-heading" id="concept-notes-heading">{t('概念笔记')}</h3>
           <div className="concept-list">
-            {lesson.sidebar.concepts.map((concept, index) => {
-              const active = explaining && selectedSection === concept.section;
+            {notes.map((note) => {
+              const active = explaining && selectedSection === note.section;
               return (
-                <button className={`concept-link ${active ? 'is-active' : ''}`} type="button" key={concept.section} aria-current={active ? 'location' : undefined} onClick={() => onConcept(concept.section)}>
-                  {active && <InkOutline radius={7} seed={29 + concept.section} />}
-                  <span>{en && lesson.sidebar.conceptsEn?.[index] ? lesson.sidebar.conceptsEn[index] : concept.title}</span><ArrowUpRight size={13} />
+                <button className={`concept-link ${active ? 'is-active' : ''}`} type="button" key={note.section} aria-current={active ? 'location' : undefined} onClick={() => onConcept(note.section)}>
+                  {active && <InkOutline radius={7} seed={29 + note.section} />}
+                  <span>{en ? (note.titleEn || note.title) : note.title}</span><ArrowUpRight size={13} />
                 </button>
               );
             })}
@@ -62,8 +70,8 @@ export default function Sidebar({ lesson, page, explaining, selectedSection, ope
       </nav>
 
       <footer className="lesson-sidebar-footer">
-        <span>{t('时间复杂度')}</span><strong>O(n + m)</strong>
-        <p>{t('文本指针 i 始终向前')}</p>
+        <span>{en ? footer.labelEn : footer.label}</span><strong>{footer.value}</strong>
+        <p>{en ? footer.noteEn : footer.note}</p>
       </footer>
     </aside>
   );
