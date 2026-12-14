@@ -172,7 +172,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .field-group input { width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 7px; background: white; color: #33302c; font-family: inherit; font-size: 13px; letter-spacing: .04em; }
 .field-group input:focus { border-color: #8d9e96; }
 .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 8px; background: var(--muted); }
-.segmented button { height: 28px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted-foreground); font-size: 12.5px; }
+.segmented button { height: 28px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted-foreground); font-size: 12.5px; white-space: nowrap; }
 .segmented button[aria-selected="true"] { border-color: var(--ink-strong); background: white; color: var(--ink-strong); }
 .form-error { margin: 0; padding: 8px 10px; border-radius: 6px; background: #fff0f0; color: #a94449; font-size: 12px; }
 .apply-row { display: flex; align-items: center; gap: 8px; }
